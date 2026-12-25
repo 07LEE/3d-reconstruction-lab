@@ -1,5 +1,6 @@
 import csv
 import json
+import sqlite3
 import struct
 from pathlib import Path
 
@@ -119,3 +120,38 @@ def test_write_reports_hides_metrics_without_holdout(tmp_path):
 def test_empty_workspace(tmp_path):
     md_path, _ = write_reports(tmp_path)
     assert "No results found" in md_path.read_text()
+
+def test_database_keeps_history_and_metrics_and_can_be_rebuilt(tmp_path):
+    build_workspace(tmp_path)
+    write_reports(tmp_path)
+    write_reports(tmp_path)
+
+    with sqlite3.connect(tmp_path / "outputs" / "results.db") as db:
+        history = db.execute("SELECT elapsed_seconds FROM runs WHERE stage = '3dgs_inria_train' ORDER BY id").fetchall()
+        assert history == [(100.0,), (3725.0,)]
+        psnr = db.execute(
+            "SELECT r.output_dir, m.value FROM results r JOIN metrics m ON m.result_id = r.id WHERE m.name = 'psnr'"
+        ).fetchall()
+        assert psnr == [("outputs/room/3dgs/inria_30k", 27.5)]
+        assert db.execute("SELECT method, registered_images, active FROM sfm_models ORDER BY method").fetchall() == [
+            ("fastmap", 80, 0), ("hloc", 95, 1)]
+        assert db.execute("SELECT COUNT(*) FROM results").fetchone() == (7,)
+
+def test_database_of_an_empty_workspace(tmp_path):
+    write_reports(tmp_path)
+    with sqlite3.connect(tmp_path / "outputs" / "results.db") as db:
+        assert db.execute("SELECT COUNT(*) FROM runs").fetchone() == (0,)
+
+def test_database_survives_malformed_records(tmp_path):
+    build_workspace(tmp_path)
+    write_json(tmp_path / "data" / "room" / "sparse" / "hloc" / "sfm_info.json", {"num_images_total": [3]})
+    bench = tmp_path / "outputs" / "benchmark_timings.json"
+    bad = [{"output_dir": "x", "metadata": "oops", "env": [1], "elapsed_seconds": {"a": 1}, "timestamp": [1]},
+           {"output_dir": "x", "elapsed_seconds": 10**30}]
+    write_json(bench, json.loads(bench.read_text()) + bad)
+
+    write_reports(tmp_path)
+
+    with sqlite3.connect(tmp_path / "outputs" / "results.db") as db:
+        assert db.execute("SELECT elapsed_seconds FROM runs WHERE output_dir = 'x'").fetchall() == [(None,), (None,)]
+    assert not list((tmp_path / "outputs").glob("*.tmp"))

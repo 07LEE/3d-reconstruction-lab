@@ -296,6 +296,18 @@ Stage scripts append runtime entries to `outputs/benchmark_timings.json` (stage,
 | `outputs/<scene>/mesh/<engine>/eval/<mesh>/eval_results.json` | Vertices, faces, watertightness, sliver ratio, Chamfer L1, F-score / precision / recall, HD95, GT coverage, alignment fitness |
 
 ```bash
-./scripts/run_3drc.sh results                          # outputs/results_summary.md + outputs/results_runs.csv
+./scripts/run_3drc.sh results                          # outputs/results_summary.md, results_runs.csv and results.db
 ./scripts/run_3drc.sh results --publish docs/results.md  # also write a tracked copy
+```
+
+`outputs/results.db` is an SQLite database rebuilt on every `results` run; images and models stay as files. `sfm_models` holds one row per SfM model with its input hash, `results` one row per current output with its numbers (scores, sizes, counts, flags) in `metrics`, and `runs` every recorded stage run with its environment.
+
+`runs` is a history, so joining it to `results` on `output_dir` alone repeats each result once per run. Pick one run, for example the latest that is not an NVS evaluation:
+
+```bash
+sqlite3 -header outputs/results.db "
+SELECT x.scene, x.engine, m.value AS primitives, r.git_commit, r.elapsed_seconds
+FROM results x
+JOIN metrics m ON m.result_id = x.id AND m.name = 'primitives'
+JOIN runs r ON r.id = (SELECT MAX(id) FROM runs WHERE output_dir = x.output_dir AND stage NOT LIKE 'nvs_eval%')"
 ```

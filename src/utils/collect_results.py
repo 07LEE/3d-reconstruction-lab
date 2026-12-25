@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import sqlite3
 import re
 import struct
 from dataclasses import dataclass, field
@@ -400,8 +402,65 @@ def build_csv_rows(sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunReco
                 rows.append(base)
     return rows
 
+DB_SCHEMA = """
+CREATE TABLE sfm_models (scene TEXT, method TEXT, output_dir TEXT PRIMARY KEY, images_sha256 TEXT, total_images INTEGER,
+                         registered_images INTEGER, sparse_points INTEGER, active INTEGER);
+CREATE TABLE runs (id INTEGER PRIMARY KEY, recorded_at TEXT, scene TEXT, stage TEXT, output_dir TEXT, elapsed_seconds REAL,
+                   resumed_from TEXT, gpu TEXT, driver TEXT, torch TEXT, git_commit TEXT, git_dirty INTEGER, metadata TEXT);
+CREATE TABLE results (id INTEGER PRIMARY KEY, scene TEXT, step TEXT, engine TEXT, output_dir TEXT, mesh TEXT);
+CREATE TABLE metrics (result_id INTEGER REFERENCES results(id), name TEXT, value REAL, PRIMARY KEY (result_id, name));
+"""
+
+def _sql(*values: Any) -> List[Any]:
+    """Replaces what SQLite cannot store (nested values, integers over 64 bits) with NULL."""
+    return [v if isinstance(v, (str, float)) or (isinstance(v, int) and -2**63 <= v < 2**63) else None for v in values]
+
+def write_database(path: Path, benchmark_file: Path, sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunRecord]]) -> None:
+    """Rebuilds the SQLite database from the collected records and the whole timing history.
+
+    The JSON files stay the source of truth, so the database can be deleted and rebuilt at any time.
+    Join runs to results and sfm_models on output_dir.
+    """
+    tmp = path.with_suffix(".db.tmp")
+    tmp.unlink(missing_ok=True)
+    db = sqlite3.connect(tmp)
+    try:
+        with db:
+            db.executescript(DB_SCHEMA)
+            db.executemany(
+                "INSERT INTO sfm_models VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [_sql(r.scene, r.method, r.rel_dir, r.images_sha256, r.total_images, r.registered_images, r.points, r.active)
+                 for records in sfm.values() for r in records],
+            )
+            entries = load_json(benchmark_file)
+            for entry in entries if isinstance(entries, list) else []:
+                if not isinstance(entry, dict):
+                    continue
+                meta, env = (value if isinstance(value, dict) else {} for value in (entry.get("metadata"), entry.get("env")))
+                db.execute(
+                    "INSERT INTO runs VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    _sql(entry.get("timestamp"), entry.get("dataset"), entry.get("stage"), entry.get("output_dir"),
+                     entry.get("elapsed_seconds"), meta.get("resumed_from") or None, env.get("gpu"), env.get("driver"),
+                     env.get("torch"), env.get("git_commit"), env.get("git_dirty"), json.dumps(meta)),
+                )
+            for row in build_csv_rows(sfm, runs):
+                result_id = db.execute(
+                    "INSERT INTO results VALUES (NULL, ?, ?, ?, ?, ?)",
+                    _sql(*(row.get(k) for k in ("scene", "step", "engine", "output_dir", "mesh"))),
+                ).lastrowid
+                db.executemany(
+                    "INSERT INTO metrics VALUES (?, ?, ?)",
+                    [(result_id, name, *_sql(value)) for name, value in row.items()
+                     if name != "elapsed_seconds" and isinstance(value, (int, float))],
+                )
+        db.close()
+        os.replace(tmp, path)
+    finally:
+        db.close()
+        tmp.unlink(missing_ok=True)
+
 def write_reports(root: Path, publish: Optional[Path] = None) -> Tuple[Path, Path]:
-    """Writes outputs/results_summary.md and outputs/results_runs.csv, optionally copying the Markdown."""
+    """Writes results_summary.md, results_runs.csv and results.db under outputs/, optionally copying the Markdown."""
     sfm, runs = collect_results(root)
     outputs_dir = root / "outputs"
     outputs_dir.mkdir(parents=True, exist_ok=True)
@@ -420,6 +479,8 @@ def write_reports(root: Path, publish: Optional[Path] = None) -> Tuple[Path, Pat
     if publish is not None:
         publish.parent.mkdir(parents=True, exist_ok=True)
         publish.write_text(markdown + "\n", encoding="utf-8")
+
+    write_database(outputs_dir / "results.db", outputs_dir / "benchmark_timings.json", sfm, runs)
     return md_path, csv_path
 
 def main() -> None:
@@ -433,6 +494,7 @@ def main() -> None:
     md_path, csv_path = write_reports(root, publish)
     print(f"[Results] Wrote {md_path}")
     print(f"[Results] Wrote {csv_path}")
+    print(f"[Results] Wrote {csv_path.with_name('results.db')}")
     if publish is not None:
         print(f"[Results] Published Markdown report to {publish}")
 
