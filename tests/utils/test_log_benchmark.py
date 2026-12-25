@@ -1,6 +1,9 @@
 import json
 import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 from src.utils.log_benchmark import _normalize_output_dir, record_stage_timing
 
@@ -41,3 +44,24 @@ bench_record sugar_mesh scene "{PROJECT_ROOT}/outputs/scene/mesh/sugar_3dgs" "so
     assert entry["output_dir"] == "outputs/scene/mesh/sugar_3dgs"
     assert entry["metadata"] == {"source_model": "3dgs/inria_30k", "resumed_from": "", "eval_split": True}
     assert entry["elapsed_seconds"] >= 0
+
+
+@pytest.mark.parametrize("content", ["[{broken", '{"stage": "x"}'])
+def test_unreadable_log_is_kept_aside(tmp_path, content):
+    bench = tmp_path / "benchmark_timings.json"
+    bench.write_text(content)
+
+    record_stage_timing("sfm_hloc", "scene", 1.0, benchmark_file=bench, fingerprint=False)
+
+    assert [p.read_text() for p in tmp_path.glob("benchmark_timings.json.corrupt-*")] == [content]
+    assert len(json.loads(bench.read_text())) == 1
+
+
+def test_concurrent_records_are_all_kept(tmp_path):
+    bench = tmp_path / "benchmark_timings.json"
+    cmd = [sys.executable, "-m", "src.utils.log_benchmark", "--stage", "s", "--dataset", "d", "--seconds", "1", "--file", str(bench)]
+
+    procs = [subprocess.Popen(cmd, cwd=PROJECT_ROOT, stdout=subprocess.DEVNULL) for _ in range(8)]
+
+    assert [p.wait() for p in procs] == [0] * 8
+    assert len(json.loads(bench.read_text())) == 8

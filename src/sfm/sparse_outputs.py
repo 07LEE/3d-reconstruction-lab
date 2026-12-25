@@ -6,6 +6,7 @@ Called by scripts/01_sfm_hloc.sh after the SfM method has finished.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from datetime import datetime
@@ -46,6 +47,21 @@ def _int_or_str(value: str) -> Union[int, str]:
     return int(value) if value.isdigit() else value
 
 
+def images_sha256(image_dir: Path) -> Optional[str]:
+    """Hashes the names and contents of all images below image_dir, or None when there are none."""
+    files = sorted((p.relative_to(image_dir).as_posix(), p) for p in image_dir.rglob("*") if p.suffix.lower() in IMAGE_SUFFIXES and p.is_file())
+    if not files:
+        return None
+    total = hashlib.sha256()
+    for name, path in files:
+        digest = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                digest.update(chunk)
+        total.update(f"{name}\0{digest.hexdigest()}\n".encode())
+    return total.hexdigest()
+
+
 def build_sfm_info(image_dir: Path, method: str, strategy: str, overlap: str, retrieval_k: str) -> Dict[str, Any]:
     """Builds the sfm_info.json content for one SfM run.
 
@@ -57,7 +73,7 @@ def build_sfm_info(image_dir: Path, method: str, strategy: str, overlap: str, re
         retrieval_k: hloc retrieval neighbors, kept as a string if it is not a number.
 
     Returns:
-        Dict[str, Any]: Metadata with image count and per-video image counts.
+        Dict[str, Any]: Metadata with image count, per-video image counts, and the input hash.
     """
     img_files = sorted(f.name for f in image_dir.iterdir() if f.suffix.lower() in IMAGE_SUFFIXES) if image_dir.is_dir() else []
     prefix_counts: Dict[str, int] = {}
@@ -75,6 +91,7 @@ def build_sfm_info(image_dir: Path, method: str, strategy: str, overlap: str, re
         "camera_mode": os.environ.get("CAMERA_MODE", "SINGLE"),
         "num_images_total": len(img_files),
         "video_prefixes": prefix_counts,
+        "images_sha256": images_sha256(image_dir),
     }
 
 

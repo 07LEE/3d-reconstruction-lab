@@ -1,7 +1,7 @@
 import sys
 import types
 
-from src.sfm.sparse_outputs import build_sfm_info, largest_model
+from src.sfm.sparse_outputs import build_sfm_info, images_sha256, largest_model
 
 
 def fake_pycolmap(monkeypatch, counts):
@@ -62,3 +62,19 @@ def test_sfm_info_without_image_dir(tmp_path):
     info = build_sfm_info(tmp_path / "missing", "vggt", "", "", "")
     assert info["num_images_total"] == 0
     assert info["video_prefixes"] == {}
+    assert info["images_sha256"] is None
+
+
+def test_images_hash_follows_names_and_contents(tmp_path):
+    (tmp_path / "cam0").mkdir()
+    image = tmp_path / "cam0" / "0001.jpg"
+    image.write_bytes(b"a")
+    first = images_sha256(tmp_path)
+
+    (tmp_path / "notes.txt").write_text("ignored")
+    assert images_sha256(tmp_path) == first
+    image.write_bytes(b"b")
+    changed = images_sha256(tmp_path)
+    assert changed != first
+    image.rename(image.with_name("0002.jpg"))
+    assert images_sha256(tmp_path) != changed

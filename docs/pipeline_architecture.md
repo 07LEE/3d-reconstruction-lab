@@ -283,11 +283,11 @@ GS_EVAL_MODE=true ./scripts/run_3drc.sh train 2dgs --dataset data/<scene_name>  
 
 ## Results Aggregation (`src/utils/collect_results.py`)
 
-Stage scripts append runtime entries to `outputs/benchmark_timings.json` (stage, output directory, parameters, `resumed_from`, GPU / driver / torch / git commit fingerprint). The collector joins them with:
+Stage scripts append runtime entries to `outputs/benchmark_timings.json` (stage, output directory, parameters, `resumed_from`, GPU / driver / torch / git commit fingerprint). Writes are locked, and a file that cannot be read is renamed to `benchmark_timings.json.corrupt-<time>` instead of being overwritten. The collector joins them with:
 
 | Source | Metrics |
 | --- | --- |
-| `data/<scene>/sparse/<method>/` | Registered / total images, sparse point count |
+| `data/<scene>/sparse/<method>/` | Registered / total images, sparse point count, input image hash (`sfm_info.json`) |
 | `outputs/<scene>/<model>/results.json`, `cfg_args`, `point_cloud/` | PSNR, SSIM, LPIPS, holdout flag, primitive count, model size |
 | `outputs/<scene>/mesh/<engine>/eval/<mesh>/eval_results.json` | Vertices, faces, watertightness, sliver ratio, Chamfer L1, F-score / precision / recall, HD95, GT coverage, alignment fitness |
 
