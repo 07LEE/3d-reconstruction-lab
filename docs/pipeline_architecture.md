@@ -99,6 +99,10 @@ SFM_STRATEGY="sequential+retrieval" ./scripts/01_sfm_hloc.sh hloc data/<multi_vi
 ./scripts/01_sfm_hloc.sh vggt
 ```
 
+### Input Check
+
+Before SfM starts, every image below the input directory is decoded. The run stops and lists the files when one cannot be read, or when images that share a camera differ in resolution (all images with `CAMERA_MODE=SINGLE`, each folder with `PER_FOLDER`).
+
 ### Step 1 Report
 
 After a successful reconstruction, `01_sfm_hloc.sh` writes `data/<scene>/sparse/<method>/report/sfm_report.md` with `trajectory.png` (top and side views of the camera path in capture order, viewing directions, and pose jumps) and `per_image.png` (reprojection error and observed 3D points per frame, unregistered frames marked). Capture order is the natural sort of image names, and the vertical axis is the mean camera up direction, so the side view assumes upright images. A pose jump is a step between consecutive frames of the same video longer than 5x the median step.
