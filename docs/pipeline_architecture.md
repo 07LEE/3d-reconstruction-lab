@@ -287,7 +287,7 @@ Stage scripts append runtime entries to `outputs/benchmark_timings.json` (stage,
 
 | Source | Metrics |
 | --- | --- |
-| `data/<scene>/sparse/<method>/` | Registered / total images, sparse point count |
+| `data/<scene>/sparse/<method>/` | Registered / total images, sparse point count, input image hash (`sfm_info.json`) |
 | `outputs/<scene>/<model>/results.json`, `cfg_args`, `point_cloud/` | PSNR, SSIM, LPIPS, holdout flag, primitive count, model size |
 | `outputs/<scene>/mesh/<engine>/eval/<mesh>/eval_results.json` | Vertices, faces, watertightness, sliver ratio, Chamfer L1, F-score / precision / recall, HD95, GT coverage, alignment fitness |
 

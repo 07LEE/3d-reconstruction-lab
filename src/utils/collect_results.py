@@ -101,6 +101,7 @@ class SfmRecord:
     total_images: Optional[int]
     points: Optional[int]
     active: bool
+    images_sha256: Optional[str] = None
     timing: Optional[Dict[str, Any]] = None
 
 @dataclass
@@ -152,6 +153,7 @@ def collect_sfm(root: Path, scene: str, stage_by_dir: Dict[str, Dict[str, Any]])
             total_images=info.get("num_images_total"),
             points=read_colmap_bin_count(method_dir / "points3D.bin"),
             active=(method_dir.name == active),
+            images_sha256=info.get("images_sha256"),
             timing=stage_by_dir.get(rel_dir),
         ))
     return records
@@ -286,9 +288,9 @@ def render_markdown(sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunRec
         lines += [f"## Scene: `{scene}`", ""]
 
         if scene in sfm:
-            lines += ["### Step 1: SfM", "", "| Method | Active | Registered / Total Images | Sparse Points | Time |", "| --- | --- | --- | --- | --- |"]
+            lines += ["### Step 1: SfM", "", "| Method | Active | Registered / Total Images | Sparse Points | Input | Time |", "| --- | --- | --- | --- | --- | --- |"]
             for r in sfm[scene]:
-                lines.append(f"| {r.method} | {_fmt(r.active)} | {_fmt(r.registered_images)} / {_fmt(r.total_images)} | {_fmt(r.points)} | {_fmt_time(r.timing)} |")
+                lines.append(f"| {r.method} | {_fmt(r.active)} | {_fmt(r.registered_images)} / {_fmt(r.total_images)} | {_fmt(r.points)} | {_fmt((r.images_sha256 or '')[:12] or None)} | {_fmt_time(r.timing)} |")
             lines.append("")
 
         scene_runs = runs.get(scene, [])
@@ -352,7 +354,7 @@ def render_markdown(sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunRec
 CSV_FIELDS = [
     "scene", "step", "engine", "output_dir", "active_sfm", "iterations", "holdout", "psnr", "ssim", "lpips",
     "primitives", "model_mb", "mesh", "vertices", "faces", "watertight", "chamfer_l1_m", "fscore", "precision", "recall",
-    "fscore_threshold_m", "hausdorff_95_m", "gt_coverage_pct", "align_fitness", "metrics_version", "registered_images", "total_images", "sparse_points", "elapsed_seconds", "resumed_from",
+    "fscore_threshold_m", "hausdorff_95_m", "gt_coverage_pct", "align_fitness", "metrics_version", "registered_images", "total_images", "sparse_points", "images_sha256", "elapsed_seconds", "resumed_from",
     "gpu", "torch", "git_commit",
 ]
 
@@ -374,7 +376,7 @@ def build_csv_rows(sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunReco
         for r in records:
             rows.append({"scene": scene, "step": "sfm", "engine": r.method, "output_dir": r.rel_dir,
                          "registered_images": r.registered_images, "total_images": r.total_images,
-                         "sparse_points": r.points, **timing_fields(r.timing)})
+                         "sparse_points": r.points, "images_sha256": r.images_sha256, **timing_fields(r.timing)})
     for scene, records in runs.items():
         for r in records:
             base = {"scene": scene, "step": r.kind, "engine": r.engine, "output_dir": r.rel_dir,

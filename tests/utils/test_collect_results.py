@@ -23,7 +23,7 @@ def build_workspace(root: Path) -> None:
         (sparse / method).mkdir(parents=True)
         (sparse / method / "images.bin").write_bytes(struct.pack("<Q", reg))
         (sparse / method / "points3D.bin").write_bytes(struct.pack("<Q", pts))
-        write_json(sparse / method / "sfm_info.json", {"method": method, "num_images_total": 100})
+        write_json(sparse / method / "sfm_info.json", {"method": method, "num_images_total": 100, "images_sha256": "0123456789abcdef"})
     (sparse / "0").symlink_to("hloc")
 
     # Step 2: one holdout model with metrics, one full-reconstruction model with stale metrics
@@ -100,6 +100,7 @@ def test_write_reports_hides_metrics_without_holdout(tmp_path):
     assert "99.00" not in markdown  # training-view fit from a no-holdout model is not reported
     assert "1:02:05 (resumed)" in markdown
     assert "RTX 5070 Ti" in markdown
+    assert "| 0123456789ab |" in markdown
     assert "(not evaluated)" in markdown
     assert "| 0.0123 |" in markdown
     assert "| 0.7467 @ 0.05 m |" in markdown
@@ -109,6 +110,7 @@ def test_write_reports_hides_metrics_without_holdout(tmp_path):
     rows = list(csv.DictReader(csv_path.open()))
     steps = sorted(r["step"] for r in rows)
     assert steps == ["mesh", "mesh", "mesh", "sfm", "sfm", "train", "train"]
+    assert {r["images_sha256"] for r in rows if r["step"] == "sfm"} == {"0123456789abcdef"}
     sugar_row = next(r for r in rows if r["output_dir"] == "outputs/room/mesh/sugar")
     assert (sugar_row["fscore"], sugar_row["align_fitness"], sugar_row["metrics_version"]) == ("0.7467", "0.912", "2")
     no_holdout = next(r for r in rows if r["output_dir"] == "outputs/room/2dgs")
