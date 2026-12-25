@@ -33,6 +33,11 @@ fi
 SPARSE_BASE_DIR="${INPUT_DATASET}/sparse"
 SPARSE_METHOD_DIR="${SPARSE_BASE_DIR}/${METHOD}"
 
+# vggt has no shared-camera setting, so only readability is checked for it
+CHECK_MODE="${CAMERA_MODE:-SINGLE}"
+[ "$METHOD" = "vggt" ] && CHECK_MODE="PER_IMAGE"
+python -m src.sfm.check_images "$IMAGE_DIR_TARGET" --camera_mode "$CHECK_MODE"
+
 bench_start
 case "$METHOD" in
     sfm)
