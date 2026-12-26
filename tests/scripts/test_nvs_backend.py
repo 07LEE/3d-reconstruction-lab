@@ -17,6 +17,8 @@ BACKENDS = {
                  "render": [], "metrics": [], "cwd": "third_party/PlanarGS"},
     "2dgs": {"model": "2dgs", "repo": "third_party/2d-gaussian-splatting", "variant": "inria",
              "render": ["--skip_mesh"], "metrics": [], "cwd": "."},
+    "pgsr": {"model": "pgsr", "repo": "third_party/PGSR", "variant": "inria",
+             "render": [], "metrics": [], "cwd": "."},
     "scaffoldgs": {"model": "scaffoldgs", "repo": "third_party/scaffold-gs", "variant": "scaffold",
                    "render": [], "metrics": [], "cwd": "."},
     "mipsplatting": {"model": "mipsplatting", "repo": "third_party/mip-splatting", "variant": "mipsplatting",

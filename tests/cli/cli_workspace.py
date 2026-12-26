@@ -14,6 +14,7 @@ BACKENDS = {
     "2dgs": ("02c_train_2dgs.sh", "Step 2c: 2D Gaussian Splatting Training", "2dgs"),
     "scaffoldgs": ("02d_train_scaffoldgs.sh", "Step 2d: Scaffold-GS Training", "scaffoldgs"),
     "mipsplatting": ("02e_train_mipsplatting.sh", "Step 2e: Mip-Splatting Training", "mipsplatting"),
+    "pgsr": ("02f_train_pgsr.sh", "Step 2f: PGSR Training", "pgsr"),
 }
 
 # Stage scripts are replaced by stubs that log their call; the mesh stubs create the outputs the pipeline evaluates next

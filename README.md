@@ -23,7 +23,7 @@ Put the images in `data/<scene_name>/raw_images/` before running the pipeline.
 Single steps run the same way, and `<command> --help` lists their options.
 
 - `sfm`: estimate camera poses with `hloc`, `sfm` (COLMAP), `vggt` or `fastmap`
-- `train`: train Gaussians with `3dgs`, `planargs`, `2dgs`, `scaffoldgs` or `mipsplatting`
+- `train`: train Gaussians with `3dgs`, `planargs`, `2dgs`, `scaffoldgs`, `mipsplatting` or `pgsr`
 - `sugar`, `milo`, `tsdf`: extract a mesh
 - `grouping`: segment objects
 - `eval`: compare a mesh with a LiDAR scan
@@ -49,6 +49,7 @@ Single steps run the same way, and `<command> --help` lists their options.
 | [milo](https://github.com/Anttwo/MILo) | `0c38aa6` | 2026-04-03 |
 | [mip-splatting](https://github.com/autonomousvision/mip-splatting) | `dda02ab` | 2024-12-17 |
 | [PlanarGS](https://github.com/SJTU-ViSYS-team/PlanarGS) | `a68f220` | 2026-04-25 |
+| [PGSR](https://github.com/zju3dv/PGSR) | `de24f1a` | 2024-12-25 |
 | [scaffold-gs](https://github.com/city-super/scaffold-gs) | `59c833b` | 2024-09-26 |
 | [sugar](https://github.com/Anttwo/SuGaR) | `7c10c4a` | 2024-09-24 |
 | [vggt](https://github.com/facebookresearch/vggt) | `a288dd0` | 2026-05-18 |

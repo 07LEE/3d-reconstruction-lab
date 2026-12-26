@@ -12,3 +12,4 @@ planargs        02b_train_planargs.sh      3dgs/planargs   yes       PlanarGS   
 2dgs            02c_train_2dgs.sh          2dgs            yes       2D_Gaussian_Splatting  inria         third_party/2d-gaussian-splatting
 scaffoldgs      02d_train_scaffoldgs.sh    scaffoldgs      yes       Scaffold-GS            scaffold      third_party/scaffold-gs
 mipsplatting    02e_train_mipsplatting.sh  mipsplatting    yes       Mip-Splatting          mipsplatting  third_party/mip-splatting
+pgsr            02f_train_pgsr.sh          pgsr            yes       PGSR                   inria         third_party/PGSR

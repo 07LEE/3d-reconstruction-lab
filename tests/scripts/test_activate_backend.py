@@ -5,7 +5,7 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 HELPER = PROJECT_ROOT / "scripts" / "utils" / "activate_backend.sh"
-BACKENDS = ["3dgs", "2dgs", "tsdf", "planargs", "sugar", "scaffoldgs", "mipsplatting", "milo", "grouping"]
+BACKENDS = ["3dgs", "2dgs", "tsdf", "planargs", "sugar", "scaffoldgs", "mipsplatting", "pgsr", "milo", "grouping"]
 
 def fake_conda(tmp_path: Path, envs) -> Path:
     """A conda stub: `conda info --base` prints the base and `conda activate` succeeds for known envs."""
@@ -35,7 +35,7 @@ def parse(result: subprocess.CompletedProcess):
     return dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
 
 @pytest.mark.parametrize("backend, variant", [
-    ("3dgs", "inria"), ("2dgs", "inria"), ("tsdf", "inria"), ("planargs", "inria"), ("sugar", "inria"),
+    ("3dgs", "inria"), ("2dgs", "inria"), ("pgsr", "inria"), ("tsdf", "inria"), ("planargs", "inria"), ("sugar", "inria"),
     ("scaffoldgs", "scaffold"), ("mipsplatting", "mipsplatting"), ("milo", "milo"), ("grouping", "grouping"),
 ])
 def test_puts_backend_rasterizer_first(tmp_path, backend, variant):

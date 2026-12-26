@@ -42,3 +42,7 @@
 	path = third_party/mip-splatting
 	url = https://github.com/autonomousvision/mip-splatting.git
 	ignore = dirty
+[submodule "third_party/PGSR"]
+	path = third_party/PGSR
+	url = https://github.com/zju3dv/PGSR.git
+	ignore = dirty
