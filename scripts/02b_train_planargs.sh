@@ -34,7 +34,7 @@ fi
 bench_start
 (
     cd third_party/PlanarGS
-    "$PYTHON_BIN" train.py \
+    train_run "$PYTHON_BIN" train.py \
         -s "$PROJECT_ROOT/$TARGET_DATA_DIR" \
         -m "$MODEL_OUTPUT" \
         -r "$DOWNSAMPLE_RATE" \

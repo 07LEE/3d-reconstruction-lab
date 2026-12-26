@@ -200,7 +200,9 @@ def test_records_timing_and_provenance(workspace, stage):
     spec = STAGES[stage]
     [bench] = [parse_bench(call) for call in bench_calls(workspace)]
     assert (bench["stage"], bench["dataset"], bench["output-dir"]) == (spec["bench"], "room", str(model_path(workspace, stage)))
-    assert bench["set"] == ["iterations=30000", "downsample_rate=4", "eval_split=false", "active_sfm=unknown", "resumed_from="]
+    *settings, command = bench["set"]
+    assert settings == ["iterations=30000", "downsample_rate=4", "eval_split=false", "active_sfm=unknown", "resumed_from="]
+    assert command.startswith("command=") and spec["trainer"] in command and "--iterations 30000" in command
     meta = json.loads((model_path(workspace, stage) / "pipeline_meta.json").read_text())
     meta.pop("timestamp")
     assert meta == {

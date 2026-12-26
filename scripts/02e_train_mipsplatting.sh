@@ -12,7 +12,7 @@ train_extra_args
 
 log_info "Starting Mip-Splatting Training (Scene: $SCENE_NAME)..."
 bench_start
-python third_party/mip-splatting/train.py \
+train_run python third_party/mip-splatting/train.py \
     -s "$TARGET_DATA_DIR" \
     --model_path "$MODEL_OUTPUT" \
     --data_device "${DATA_DEVICE:-cpu}" \
