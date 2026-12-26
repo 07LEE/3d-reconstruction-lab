@@ -166,6 +166,17 @@ else
   fail=1
 fi
 
+# 9b. nvdiffrast arch list check (it compiles at run time; an empty TORCH_CUDA_ARCH_LIST misses sm_120)
+NVDIFFRAST_OPS="${REPO_ROOT}/third_party/milo/submodules/nvdiffrast/nvdiffrast/torch/ops.py"
+patch_count=$((patch_count + 1))
+if [ -f "${NVDIFFRAST_OPS}" ] && grep -q "12.0+PTX" "${NVDIFFRAST_OPS}"; then
+  log_check "ok" "nvdiffrast CUDA arch list patch in torch/ops.py"
+  patch_passed=$((patch_passed + 1))
+else
+  log_check "LOST" "nvdiffrast CUDA arch list patch missing in torch/ops.py"
+  fail=1
+fi
+
 # 10. VGGT PyCOLMAP 3.13 patch check
 VGGT_PY="${REPO_ROOT}/third_party/vggt/vggt/dependency/np_to_pycolmap.py"
 patch_count=$((patch_count + 1))
