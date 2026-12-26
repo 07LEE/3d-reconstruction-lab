@@ -95,6 +95,31 @@ def build_sfm_info(image_dir: Path, method: str, strategy: str, overlap: str, re
     }
 
 
+def model_metrics(model_dir: Path) -> Dict[str, Any]:
+    """Quality numbers of a finished model, for the run history.
+
+    Args:
+        model_dir: Method sparse directory holding the model and its sfm_info.json.
+
+    Returns:
+        Dict[str, Any]: Registered images, points, mean reprojection error (px) and, when the input count is known,
+        the registration rate.
+    """
+    import pycolmap
+
+    model = pycolmap.Reconstruction(str(model_dir))
+    metrics = {
+        "registered_images": model.num_reg_images(),
+        "sparse_points": model.num_points3D(),
+        "mean_reprojection_error": round(model.compute_mean_reprojection_error(), 4),
+    }
+    info = model_dir / "sfm_info.json"
+    total = json.loads(info.read_text(encoding="utf-8")).get("num_images_total") if info.is_file() else None
+    if total:
+        metrics["registration_rate"] = round(metrics["registered_images"] / total, 4)
+    return metrics
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="SfM output post-processing")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -109,9 +134,14 @@ def main() -> None:
     p_info.add_argument("--strategy", default="", help="hloc pair strategy")
     p_info.add_argument("--overlap", default="", help="hloc sequential overlap")
     p_info.add_argument("--retrieval_k", default="", help="hloc retrieval neighbors")
+    p_metrics = sub.add_parser("metrics", help="Print the model's quality numbers as KEY=VALUE lines")
+    p_metrics.add_argument("model_dir", help="Method sparse directory (data/<scene>/sparse/<method>)")
     args = parser.parse_args()
 
-    if args.command == "largest-model":
+    if args.command == "metrics":
+        for key, value in model_metrics(Path(args.model_dir)).items():
+            print(f"{key}={value}")
+    elif args.command == "largest-model":
         sfm_dir = Path(args.sfm_dir)
         best = largest_model(sfm_dir)
         if best is not None:

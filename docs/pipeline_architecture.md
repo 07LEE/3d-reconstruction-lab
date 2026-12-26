@@ -300,7 +300,7 @@ Stage scripts append runtime entries to `outputs/benchmark_timings.json` (stage,
 ./scripts/run_3drc.sh results --publish docs/results.md  # also write a tracked copy
 ```
 
-`outputs/results.db` is an SQLite database rebuilt on every `results` run; images and models stay as files. `sfm_models` holds one row per SfM model with its input hash, `results` one row per current output with its numbers (scores, sizes, counts, flags) in `metrics`, and `runs` every recorded stage run with its environment. A training run's `metadata` holds the trainer command line in `command`; options it does not name are the defaults of that commit.
+`outputs/results.db` is an SQLite database rebuilt on every `results` run; images and models stay as files. `sfm_models` holds one row per SfM model with its input hash, `results` one row per current output with its numbers (scores, sizes, counts, flags) in `metrics`, and `runs` every recorded stage run with its environment. A training run's `metadata` holds the trainer command line in `command`; options it does not name are the defaults of that commit. An SfM run's `metadata` holds `registered_images`, `registration_rate`, `sparse_points` and `mean_reprojection_error`.
 
 `runs` is a history, so joining it to `results` on `output_dir` alone repeats each result once per run. Pick one run, for example the latest that is not an NVS evaluation:
 
