@@ -1,7 +1,9 @@
 data
 outputs
 weights
+.project
 .ext*
+**/.pytest_cache
 **/.git
 **/__pycache__
 **/*.egg-info
