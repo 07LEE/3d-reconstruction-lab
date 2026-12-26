@@ -27,7 +27,7 @@ index 352019b..86ded84 100755
 +        return self.test_cameras.get(scale, [])
 \ No newline at end of file
 diff --git a/scene/dataset_readers.py b/scene/dataset_readers.py
-index 927d37a..e1e7939 100755
+index 73e7512..f8b4ebc 100755
 --- a/scene/dataset_readers.py
 +++ b/scene/dataset_readers.py
 @@ -78,8 +78,7 @@ def readColmapCameras(cam_extrinsics, cam_intrinsics, images_folder):
@@ -38,7 +38,7 @@ index 927d37a..e1e7939 100755
 -        sys.stdout.write("Reading camera {}/{}".format(idx+1, len(cam_extrinsics)))
 +        sys.stdout.write("[INFO]  Reading camera {}/{}".format(idx+1, len(cam_extrinsics)))
          sys.stdout.flush()
-
+ 
          extr = cam_extrinsics[key]
 @@ -194,7 +193,7 @@ def readColmapSceneInfo(path, images, eval, lod, llffhold=8):
              xyz, rgb, _ = read_points3D_text(txt_path)
@@ -50,18 +50,26 @@ index 927d37a..e1e7939 100755
      # except:
      #     pcd = None
 diff --git a/scene/gaussian_model.py b/scene/gaussian_model.py
-index 1d57a5a..f89551c 100755
+index 1d57a5a..7c83834 100755
 --- a/scene/gaussian_model.py
 +++ b/scene/gaussian_model.py
-@@ -148,6 +148,7 @@ class GaussianModel:
-
+@@ -148,32 +148,47 @@ class GaussianModel:
+ 
      def capture(self):
          return (
 +            self.active_sh_degree,
              self._anchor,
              self._offset,
-             self._anchor_feat,
-@@ -160,17 +161,30 @@ class GaussianModel:
+-            self._local,
++            self._anchor_feat,
+             self._scaling,
+             self._rotation,
+             self._opacity,
+             self.max_radii2D,
+-            self.denom,
++            getattr(self, 'offset_denom', None),
+             self.optimizer.state_dict(),
+             self.spatial_lr_scale,
          )
      
      def restore(self, model_args, training_args):
@@ -101,8 +109,12 @@ index 1d57a5a..f89551c 100755
 +            opt_dict, 
 +            self.spatial_lr_scale) = model_args
          self.training_setup(training_args)
-         if offset_denom is not None:
-             self.offset_denom = offset_denom
+-        self.denom = denom
++        if offset_denom is not None:
++            self.offset_denom = offset_denom
+         self.optimizer.load_state_dict(opt_dict)
+ 
+     def set_appearance(self, num_cameras):
 diff --git a/train.py b/train.py
 index 166cc4c..d23c8b3 100755
 --- a/train.py
@@ -241,12 +253,12 @@ index 166cc4c..d23c8b3 100755
 -    fileinfo.setFormatter(formatter)
 -    controlshow.setFormatter(formatter)
 +    controlshow.setFormatter(CleanStreamFormatter())
-
+ 
      logger.addHandler(fileinfo)
      logger.addHandler(controlshow)
 @@ -482,21 +487,17 @@ if __name__ == "__main__":
      os.makedirs(model_path, exist_ok=True)
-
+ 
      logger = get_logger(model_path)
 -
 -
@@ -254,14 +266,14 @@ index 166cc4c..d23c8b3 100755
 +    logger.info("[PARAMS] Scaffold-GS Training Parameters")
 +    for k, v in sorted(vars(args).items()):
 +        logger.info(f"  {k:<28}: {v}")
-
+ 
      if args.gpu != '-1':
          os.environ['CUDA_VISIBLE_DEVICES'] = str(args.gpu)
 -        os.system("echo $CUDA_VISIBLE_DEVICES")
 -        logger.info(f'using GPU {args.gpu}')
 -
 -    
-
+ 
      try:
          saveRuntimeCode(os.path.join(args.model_path, 'backup'))
      except:
@@ -275,7 +287,7 @@ index 195ad31..9a28390 100755
 --- a/utils/general_utils.py
 +++ b/utils/general_utils.py
 @@ -117,10 +117,7 @@ def safe_state(silent):
-
+ 
          def write(self, x):
              if not self.silent:
 -                if x.endswith("\n"):
@@ -283,6 +295,6 @@ index 195ad31..9a28390 100755
 -                else:
 -                    old_f.write(x)
 +                old_f.write(x)
-
+ 
          def flush(self):
              old_f.flush()

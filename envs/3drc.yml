@@ -11,7 +11,7 @@ dependencies:
   - pandas>=1.5.0
   - h5py>=3.7.0
   - tqdm>=4.64.0
-  - opencv>=4.6.0
+  - opencv>=4.6.0,<5
   - matplotlib>=3.5.0
   - pycolmap>=3.13.0
   - colmap>=3.13.0
@@ -26,7 +26,7 @@ dependencies:
       - torch==2.11.0+cu128
       - torchvision==0.26.0+cu128
       - torchaudio==2.11.0+cu128
-      - lightglue>=0.2
+      - lightglue @ git+https://github.com/cvg/LightGlue.git@v0.2
       - pydegensac
       - pyquaternion
       - pyrender

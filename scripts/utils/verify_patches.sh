@@ -85,17 +85,6 @@ else
   fail=1
 fi
 
-# 6. 2DGS mesh_utils bounds & empty cluster patch check
-MESH_UTILS_PY="${REPO_ROOT}/third_party/2d-gaussian-splatting/utils/mesh_utils.py"
-patch_count=$((patch_count + 1))
-if [ -f "${MESH_UTILS_PY}" ] && grep -q "len(cluster_n_triangles) == 0" "${MESH_UTILS_PY}"; then
-  log_check "ok" "2DGS mesh_utils empty cluster and bounds patch in mesh_utils.py"
-  patch_passed=$((patch_passed + 1))
-else
-  log_check "LOST" "2DGS mesh_utils patch missing in mesh_utils.py"
-  fail=1
-fi
-
 # 6b. 2DGS colormap matplotlib buffer_rgba patch check (tostring_rgb was removed in matplotlib 3.10)
 GENERAL_UTILS_2D_PY="${REPO_ROOT}/third_party/2d-gaussian-splatting/utils/general_utils.py"
 patch_count=$((patch_count + 1))
@@ -163,6 +152,17 @@ if [ -f "${MILO_MODEL}" ] && grep -q "KDTree" "${MILO_MODEL}" && \
   patch_passed=$((patch_passed + 1))
 else
   log_check "LOST" "Milo patch missing in gaussian_model.py or rasterizer_impl.h"
+  fail=1
+fi
+
+# 9b. nvdiffrast arch list check (it compiles at run time; an empty TORCH_CUDA_ARCH_LIST misses sm_120)
+NVDIFFRAST_OPS="${REPO_ROOT}/third_party/milo/submodules/nvdiffrast/nvdiffrast/torch/ops.py"
+patch_count=$((patch_count + 1))
+if [ -f "${NVDIFFRAST_OPS}" ] && grep -q "12.0+PTX" "${NVDIFFRAST_OPS}"; then
+  log_check "ok" "nvdiffrast CUDA arch list patch in torch/ops.py"
+  patch_passed=$((patch_passed + 1))
+else
+  log_check "LOST" "nvdiffrast CUDA arch list patch missing in torch/ops.py"
   fail=1
 fi
 

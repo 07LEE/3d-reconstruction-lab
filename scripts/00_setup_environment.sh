@@ -92,16 +92,19 @@ echo " Starting 3DRC Environment Setup..."
 echo " Target Environments: ${TARGET_ENVS[*]}"
 echo "=================================================="
 
-# Guard: Check for uncommitted submodule changes before update
-if ! git submodule foreach --recursive 'git diff --quiet' >/dev/null 2>&1; then
-    echo "[WARN] Submodules contain uncommitted local changes."
-    echo "       Continuing will overwrite them. Run export_patch.sh first to save changes."
-    read -p "Continue? [y/N] " a; [ "$a" = "y" ] || exit 1
-fi
+# A copy without git metadata (the Docker build) must bring the submodules with it
+if [ -e .git ]; then
+    # Guard: Check for uncommitted submodule changes before update
+    if ! git submodule foreach --recursive 'git diff --quiet' >/dev/null 2>&1; then
+        echo "[WARN] Submodules contain uncommitted local changes."
+        echo "       Continuing will overwrite them. Run export_patch.sh first to save changes."
+        read -p "Continue? [y/N] " a; [ "$a" = "y" ] || exit 1
+    fi
 
-# 1. Initialize & Update Git Submodules
-echo -e "\n[Step 1/5] Initializing Git Submodules in third_party/..."
-git submodule update --init --recursive
+    # 1. Initialize & Update Git Submodules
+    echo -e "\n[Step 1/5] Initializing Git Submodules in third_party/..."
+    git submodule update --init --recursive
+fi
 
 # 2. Apply Submodule Patches
 echo -e "\n[Step 2/5] Applying Submodule Patches..."
