@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-# [Step 03c] 2DGS TSDF Mesh Extraction Engine (Surfel Depth/Normal Fusion)
-# Renders depth/normals from trained 2DGS surfel models and extracts TSDF mesh via Open3D
+# [Step 03c] TSDF Mesh Extraction Engine (2DGS or PGSR depth fusion)
+# Renders depth from a trained 2DGS or PGSR model and extracts a TSDF mesh via Open3D
 
 CONFIG_PATH="configs/default_config.sh"
 if [ -f "$CONFIG_PATH" ]; then
@@ -53,19 +53,30 @@ echo "Starting TSDF Mesh Extraction (Scene: $SCENE_NAME, Source Model: $MODEL_DI
 VOXEL_SIZE="$TSDF_VOXEL_SIZE"
 DEPTH_TRUNC="$TSDF_DEPTH_TRUNC"
 
+# A PGSR model is told apart by its path below the scene directory; everything else is rendered as 2DGS
+case "/${MODEL_DIR#"${OUTPUT_DIR}/${SCENE_NAME}/"}" in
+    */pgsr*)
+        ENGINE="Open3D TSDF Voxel Integration (PGSR)"
+        RENDERER=(third_party/PGSR/render.py --max_depth "$DEPTH_TRUNC" --num_cluster 50)
+        MESH_DIR="$MODEL_DIR/mesh" MESH_PATTERN="tsdf_fusion" ;;
+    *)
+        ENGINE="Open3D TSDF Voxel Integration (2DGS)"
+        RENDERER=(third_party/2d-gaussian-splatting/render.py --depth_trunc "$DEPTH_TRUNC")
+        MESH_DIR="$MODEL_DIR/train" MESH_PATTERN="fuse" ;;
+esac
+
 bench_start
-python third_party/2d-gaussian-splatting/render.py \
+python "${RENDERER[@]}" \
     -m "$MODEL_DIR" \
     --data_device "$DATA_DEVICE" \
-    --skip_train \
     --skip_test \
     --voxel_size "$VOXEL_SIZE" \
-    --depth_trunc "$DEPTH_TRUNC"
+    $([ "$MESH_PATTERN" = "fuse" ] && echo --skip_train)
 
 # Locate and sync exported TSDF mesh to canonical 3DRC mesh path
-EXPORTED_MESH=$(find "$MODEL_DIR/train" -name "*fuse_post.ply" 2>/dev/null | head -n 1 || true)
+EXPORTED_MESH=$(find "$MESH_DIR" -name "*${MESH_PATTERN}*_post.ply" 2>/dev/null | head -n 1 || true)
 if [ -z "$EXPORTED_MESH" ]; then
-    EXPORTED_MESH=$(find "$MODEL_DIR/train" -name "*fuse*.ply" 2>/dev/null | head -n 1 || true)
+    EXPORTED_MESH=$(find "$MESH_DIR" -name "*${MESH_PATTERN}*.ply" 2>/dev/null | head -n 1 || true)
 fi
 
 if [ -n "$EXPORTED_MESH" ] && [ -f "$EXPORTED_MESH" ]; then
@@ -80,7 +91,7 @@ if [ -n "$EXPORTED_MESH" ] && [ -f "$EXPORTED_MESH" ]; then
     cat <<EOF > "$MESH_OUTPUT_DIR/pipeline_meta.json"
 {
   "stage": "Stage 3 (Mesh Extraction)",
-  "engine": "Open3D TSDF Voxel Integration (2DGS)",
+  "engine": "$ENGINE",
   "source_model_path": "$MODEL_DIR",
   "source_model_type": "$SOURCE_MODEL_NAME",
   "source_dataset": "$INPUT_DATASET",
@@ -91,6 +102,6 @@ if [ -n "$EXPORTED_MESH" ] && [ -f "$EXPORTED_MESH" ]; then
 }
 EOF
 else
-    echo "[FATAL] TSDF mesh extraction failed: No fuse mesh found in $MODEL_DIR/train" >&2
+    echo "[FATAL] TSDF mesh extraction failed: No fused mesh found in $MESH_DIR" >&2
     exit 1
 fi

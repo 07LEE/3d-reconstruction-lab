@@ -36,6 +36,7 @@ def test_pipeline_evaluates_the_model_directory_of_the_backend(workspace, backen
 @pytest.mark.parametrize("backend, mesh, script", [
     ("3dgs", "sugar", "03_train_sugar.sh data/room 3dgs/inria_30k"),
     ("planargs", "sugar", "03_train_sugar.sh data/room 3dgs/planargs"),
+    ("pgsr", "tsdf", "03c_mesh_tsdf.sh data/room pgsr"),
     ("2dgs", "tsdf", "03c_mesh_tsdf.sh data/room 2dgs"),
 ])
 def test_pipeline_hands_the_model_directory_to_the_mesh_step(workspace, backend, mesh, script):
@@ -48,10 +49,10 @@ def test_pipeline_hands_the_model_directory_to_the_mesh_step(workspace, backend,
     ("2dgs", "sugar", "SuGaR requires a 3DGS-format model"),
     ("scaffoldgs", "sugar", "SuGaR requires a 3DGS-format model"),
     ("mipsplatting", "sugar", "SuGaR requires a 3DGS-format model"),
-    ("3dgs", "tsdf", "TSDF extraction requires a 2DGS model"),
-    ("planargs", "tsdf", "TSDF extraction requires a 2DGS model"),
-    ("scaffoldgs", "tsdf", "TSDF extraction requires a 2DGS model"),
-    ("mipsplatting", "tsdf", "TSDF extraction requires a 2DGS model"),
+    ("3dgs", "tsdf", "TSDF extraction requires a 2DGS or PGSR model"),
+    ("planargs", "tsdf", "TSDF extraction requires a 2DGS or PGSR model"),
+    ("scaffoldgs", "tsdf", "TSDF extraction requires a 2DGS or PGSR model"),
+    ("mipsplatting", "tsdf", "TSDF extraction requires a 2DGS or PGSR model"),
 ])
 def test_pipeline_rejects_a_mesh_engine_the_backend_cannot_feed(workspace, backend, mesh, message):
     result = pipeline(workspace, "--train", backend, "--mesh", mesh)
