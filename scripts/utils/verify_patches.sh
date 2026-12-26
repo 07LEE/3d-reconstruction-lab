@@ -220,6 +220,16 @@ else
   fail=1
 fi
 
+# PGSR sparse/0 patch check
+patch_count=$((patch_count + 1))
+if grep -qs "sparse/0" "${REPO_ROOT}/third_party/PGSR/scene/dataset_readers.py"; then
+  log_check "ok" "PGSR sparse/0 patch in scene/dataset_readers.py"
+  patch_passed=$((patch_passed + 1))
+else
+  log_check "LOST" "PGSR sparse/0 patch missing in scene/dataset_readers.py"
+  fail=1
+fi
+
 # Checkpoints & TensorBoard events subdirectory patch check (ADR 0013)
 for train_spec in "3DGS:third_party/gaussian-splatting/train.py:third_party/gaussian-splatting/train.py" \
                   "2DGS:third_party/2d-gaussian-splatting/train.py:third_party/2d-gaussian-splatting/train.py" \
