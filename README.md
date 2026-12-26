@@ -30,6 +30,16 @@ Single steps run the same way, and `<command> --help` lists their options.
 - `nvs`: score held-out views (PSNR, SSIM, LPIPS)
 - `outputs`: list generated files
 
+## Docker
+
+It needs Docker with the NVIDIA Container Toolkit. The image copies `third_party/` from the host, so fetch the submodules before building.
+
+```bash
+git submodule update --init --recursive
+docker compose build
+docker compose run --rm 3drc pipeline --dataset data/<scene_name> --method hloc --train 2dgs --mesh tsdf
+```
+
 ## Settings
 
 - `SCENE_NAME`: scene to use without `--dataset` (default: the most recently modified folder in `data/`)
