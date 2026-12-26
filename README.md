@@ -39,7 +39,7 @@ Single steps run the same way, and `<command> --help` lists their options.
 
 | Submodule | Commit | Last update |
 | --- | --- | --- |
-| [2d-gaussian-splatting](https://github.com/hbb1/2d-gaussian-splatting) | `335ad61` | 2025-11-24 |
+| [2d-gaussian-splatting](https://github.com/hbb1/2d-gaussian-splatting) | `f3e3b9f` | 2026-08-25 |
 | [fastmap](https://github.com/pals-ttic/fastmap) | `dafd165` | 2026-03-13 |
 | [gaussian-grouping](https://github.com/lkeab/gaussian-grouping) | `0ab60af` | 2024-07-04 |
 | [gaussian-splatting](https://github.com/graphdeco-inria/gaussian-splatting) | `54c035f` | 2024-10-30 |

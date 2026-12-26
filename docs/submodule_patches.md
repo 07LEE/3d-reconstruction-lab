@@ -33,7 +33,6 @@ All submodules in `third_party/` (including `gaussian-splatting`) reference offi
 | `nvdiffrast` | `patches/third_party/milo/submodules/nvdiffrast/0001-arch-list-and-compiled-module.patch` | Keeps `TORCH_CUDA_ARCH_LIST` (default `12.0+PTX`) and returns the compiled plugin module |
 | `vggt` | `patches/third_party/vggt/0001-pycolmap-313-compat.patch` | PyCOLMAP 3.13+ API compatibility and temporary directory handling |
 | `2d-gaussian-splatting` | `patches/third_party/2d-gaussian-splatting/0001-colmap-camera-models.patch` | Support for `SIMPLE_RADIAL` and `RADIAL` camera models in 2DGS |
-| `2d-gaussian-splatting` | `patches/third_party/2d-gaussian-splatting/0002-mesh-utils-bounds-and-empty-fix.patch` | Empty cluster bounds guard in mesh postprocessing |
 | `2d-gaussian-splatting` | `patches/third_party/2d-gaussian-splatting/0003-matplotlib-buffer-rgba.patch` | `colormap` reads the canvas with `buffer_rgba` because matplotlib 3.10 removed `tostring_rgb` (crashed at the 7000-iteration report) |
 | `2d-gaussian-splatting` | `patches/third_party/2d-gaussian-splatting/0004-checkpoints-and-events-subdirs.patch` | `checkpoints/` & `events/` subdirectory isolation (ADR 0013) |
 | `diff-surfel-rasterization` | `patches/third_party/2d-gaussian-splatting/submodules/diff-surfel-rasterization/0001-cstdint-and-zero-init.patch` | `<cstdint>` includes, zero-init structs, and backward SH gradient dimension match |
