@@ -153,8 +153,10 @@ rm -rf 0
 ln -s "$METHOD" 0
 cd - > /dev/null
 
+# Kept with the timing record so that earlier runs stay comparable; unreadable numbers do not fail the run
+mapfile -t SFM_METRICS < <(python -m src.sfm.sparse_outputs metrics "$SPARSE_METHOD_DIR")
 bench_record "sfm_${METHOD}" "$(basename "$INPUT_DATASET")" "$SPARSE_METHOD_DIR" \
-    "method=${METHOD}" "strategy=${SFM_STRATEGY}"
+    "method=${METHOD}" "strategy=${SFM_STRATEGY}" "${SFM_METRICS[@]}"
 
 # Trajectory and per-image quality report; a plotting failure must not fail a finished reconstruction
 python -m src.sfm.sfm_report "$SPARSE_METHOD_DIR" --image_dir "$IMAGE_DIR_TARGET" || \

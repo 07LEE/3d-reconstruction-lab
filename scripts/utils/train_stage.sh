@@ -7,6 +7,7 @@
 #   train_dataset <output_subdir> [dataset]            SfM model, images link and model output directory
 #   train_extra_args                                   holdout, checkpoint, save and resume arguments; stops on a model
 #                                                      trained on the other holdout split, exits when it is finished
+#   train_run <trainer command...>                     runs the trainer and keeps its command line for train_finish
 #   train_finish <bench_stage> <engine> [stage_label]  timing record and pipeline_meta.json
 #
 # Results are left in globals for the calling script: TRAIN_BACKEND, INPUT_DATASET, TARGET_DATA_DIR,
@@ -149,12 +150,19 @@ train_extra_args() {
     fi
 }
 
+# A file, not a variable: PlanarGS trains in a subshell
+train_run() {
+    printf '%q ' "$@" > "$MODEL_OUTPUT/train_command.txt"
+    "$@"
+}
+
 train_finish() {
     local bench_stage="$1" engine="$2" stage_label="${3:-Stage 2 (Training)}"
 
     bench_record "$bench_stage" "$SCENE_NAME" "$MODEL_OUTPUT" \
         "iterations=${GS_ITERATIONS:-30000}" "downsample_rate=$DOWNSAMPLE_RATE" \
-        "eval_split=${GS_EVAL_MODE:-false}" "active_sfm=$ACTIVE_SFM" "resumed_from=$RESUMED_FROM"
+        "eval_split=${GS_EVAL_MODE:-false}" "active_sfm=$ACTIVE_SFM" "resumed_from=$RESUMED_FROM" \
+        "command=$(cat "$MODEL_OUTPUT/train_command.txt")"
 
     # Dynamically record execution provenance metadata
     cat <<EOF > "$MODEL_OUTPUT/pipeline_meta.json"

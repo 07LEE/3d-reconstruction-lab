@@ -97,7 +97,7 @@ if [ -e .git ]; then
     # Guard: Check for uncommitted submodule changes before update
     if ! git submodule foreach --recursive 'git diff --quiet' >/dev/null 2>&1; then
         echo "[WARN] Submodules contain uncommitted local changes."
-        echo "       Continuing will overwrite them. Run export_patch.sh first to save changes."
+        echo "       Continuing will overwrite them. Save them as patches under patches/ first."
         read -p "Continue? [y/N] " a; [ "$a" = "y" ] || exit 1
     fi
 

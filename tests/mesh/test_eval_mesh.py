@@ -3,7 +3,7 @@ import pytest
 pytest.importorskip("open3d")
 trimesh = pytest.importorskip("trimesh")
 
-from src.mesh.eval_mesh import compute_mesh_hygiene_and_topology
+from src.mesh.eval_mesh import resolve_scene_alignment_reference, compute_mesh_hygiene_and_topology
 
 
 def test_single_box_has_no_self_intersections(tmp_path):
@@ -62,3 +62,12 @@ def test_separate_parts_are_counted_as_components(tmp_path):
     trimesh.util.concatenate([box, far]).export(path)
 
     assert compute_mesh_hygiene_and_topology(path)["num_connected_components"] == 2
+
+
+def test_alignment_reference_of_a_named_run(tmp_path):
+    scene = tmp_path / "outputs" / "runs" / "short" / "room"
+    sparse = tmp_path / "data" / "room" / "sparse" / "0"
+    sparse.mkdir(parents=True)
+    (sparse / "points3D.bin").touch()
+
+    assert resolve_scene_alignment_reference(scene / "mesh" / "2dgs" / "tsdf_mesh.ply") == (sparse, scene / "eval" / "alignment")

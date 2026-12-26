@@ -158,7 +158,9 @@ def resolve_scene_alignment_reference(mesh_path: Path) -> Tuple[Optional[Path], 
     if idx + 1 >= len(parts) - 1:
         return None, None
     root = Path(*parts[:idx])
-    scene_dir = root / "outputs" / parts[idx + 1]
+    # outputs/<scene>/... or, for a RUN_NAME run, outputs/runs/<name>/<scene>/...
+    depth = 4 if parts[idx + 1] == "runs" and idx + 3 < len(parts) - 1 else 2
+    scene_dir = root.joinpath(*parts[idx:idx + depth])
 
     meta: Dict[str, Any] = {}
     for directory in [mesh_path.parent, *mesh_path.parent.parents]:

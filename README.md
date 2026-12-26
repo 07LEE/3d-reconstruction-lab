@@ -34,6 +34,8 @@ Single steps run the same way, and `<command> --help` lists their options.
 
 - `SCENE_NAME`: scene to use without `--dataset` (default: the most recently modified folder in `data/`)
 - `GS_EVAL_MODE`: hold out views for `nvs` (default `false`)
+- `RUN_NAME`: keep this run's results in `outputs/runs/<name>/`, so that another run with other settings does not overwrite them
+- `GS_ITERATIONS`, `DOWNSAMPLE_RATE`: training length and image downscale (default `30000`, `4`)
 
 ## Submodules
 

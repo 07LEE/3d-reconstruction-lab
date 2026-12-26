@@ -1,7 +1,7 @@
 import sys
 import types
 
-from src.sfm.sparse_outputs import build_sfm_info, images_sha256, largest_model
+from src.sfm.sparse_outputs import build_sfm_info, images_sha256, largest_model, model_metrics
 
 
 def fake_pycolmap(monkeypatch, counts):
@@ -78,3 +78,13 @@ def test_images_hash_follows_names_and_contents(tmp_path):
     assert changed != first
     image.rename(image.with_name("0002.jpg"))
     assert images_sha256(tmp_path) != changed
+
+
+def test_model_metrics_include_the_registration_rate(tmp_path, monkeypatch):
+    model = types.SimpleNamespace(num_reg_images=lambda: 3, num_points3D=lambda: 100, compute_mean_reprojection_error=lambda: 0.123456)
+    monkeypatch.setitem(sys.modules, "pycolmap", types.SimpleNamespace(Reconstruction=lambda path: model))
+    expected = {"registered_images": 3, "sparse_points": 100, "mean_reprojection_error": 0.1235}
+    assert model_metrics(tmp_path) == expected
+
+    (tmp_path / "sfm_info.json").write_text('{"num_images_total": 4}')
+    assert model_metrics(tmp_path) == {**expected, "registration_rate": 0.75}

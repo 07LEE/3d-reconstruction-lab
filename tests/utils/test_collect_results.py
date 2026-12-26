@@ -155,3 +155,13 @@ def test_database_survives_malformed_records(tmp_path):
     with sqlite3.connect(tmp_path / "outputs" / "results.db") as db:
         assert db.execute("SELECT elapsed_seconds FROM runs WHERE output_dir = 'x'").fetchall() == [(None,), (None,)]
     assert not list((tmp_path / "outputs").glob("*.tmp"))
+
+
+def test_named_runs_are_collected_next_to_the_default_folder(tmp_path):
+    for base in ("outputs/room/2dgs", "outputs/runs/short/room/2dgs"):
+        write_json(tmp_path / base / "pipeline_meta.json", {"stage": "Stage 2 (Training)", "engine": "2DGS"})
+
+    _, runs = collect_results(tmp_path)
+
+    assert list(runs) == ["room"]
+    assert [r.rel_dir for r in runs["room"]] == ["outputs/room/2dgs", "outputs/runs/short/room/2dgs"]

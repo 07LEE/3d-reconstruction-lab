@@ -210,8 +210,14 @@ def inspect_workspace_outputs(project_root: str | Path = ".") -> Dict[str, List[
     if data_dir.is_dir():
         scene_names.update(d.name for d in data_dir.iterdir() if d.is_dir() and not d.name.startswith("."))
 
-    for scene_name in sorted(scene_names):
-        scene_dir = outputs_dir / scene_name
+    # A named run (RUN_NAME) is listed on its own as runs/<name>/<scene>; "runs" itself is not a scene
+    scene_names.discard("runs")
+    scenes = {name: (outputs_dir / name, name) for name in sorted(scene_names)}
+    for run_dir in sorted(outputs_dir.glob("runs/*/*")):
+        if run_dir.is_dir():
+            scenes[run_dir.relative_to(outputs_dir).as_posix()] = (run_dir, run_dir.name)
+
+    for label, (scene_dir, scene_name) in scenes.items():
         scene_data_dir = data_dir / scene_name
         scene_artifacts: List[ArtifactItem] = []
 
@@ -226,7 +232,7 @@ def inspect_workspace_outputs(project_root: str | Path = ".") -> Dict[str, List[
 
         # 2. Discover all SfM Methods inside data/<scene_name>/sparse/
         sparse_base = scene_data_dir / "sparse"
-        if sparse_base.is_dir():
+        if label == scene_name and sparse_base.is_dir():
             for method_dir in sorted(sparse_base.iterdir()):
                 if not method_dir.is_dir() or method_dir.name == "0":
                     continue
@@ -270,13 +276,13 @@ def inspect_workspace_outputs(project_root: str | Path = ".") -> Dict[str, List[
                 scene_artifacts.append(item)
 
             if scene_artifacts:
-                all_scene_artifacts[scene_name] = scene_artifacts
+                all_scene_artifacts[label] = scene_artifacts
 
                 # Write scene-specific summary.md with Dynamic Lineage Tracking
                 scene_summary_md = scene_dir / "summary.md"
                 with open(scene_summary_md, "w", encoding="utf-8") as f:
-                    f.write(f"# Scene Execution & Artifacts Summary: `{scene_name}`\n\n")
-                    f.write(f"Dynamic execution record, artifact inventory, and provenance lineage for scene **{scene_name}**.\n\n")
+                    f.write(f"# Scene Execution & Artifacts Summary: `{label}`\n\n")
+                    f.write(f"Dynamic execution record, artifact inventory, and provenance lineage for scene **{label}**.\n\n")
                     f.write("| Stage | Engine / Algorithm | File Subpath | Upstream Source Lineage | Execution Details | Size | Creation Time |\n")
                     f.write("| --- | --- | --- | --- | --- | --- | --- |\n")
                     for a in scene_artifacts:

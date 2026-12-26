@@ -178,12 +178,11 @@ def collect_mesh_evals(run_dir: Path, root: Path) -> List[Dict[str, Any]]:
     return evals
 
 def collect_runs(root: Path, scene: str, stage_by_dir: Dict[str, Dict[str, Any]], nvs_by_dir: Dict[str, Dict[str, Any]]) -> List[RunRecord]:
-    scene_dir = root / "outputs" / scene
-    if not scene_dir.is_dir():
-        return []
+    # The default folder of the scene, then one folder per RUN_NAME
+    scene_dirs = [root / "outputs" / scene, *sorted(root.glob(f"outputs/runs/*/{scene}"))]
 
     runs = []
-    for meta_file in sorted(scene_dir.rglob("pipeline_meta.json")):
+    for scene_dir, meta_file in ((d, m) for d in scene_dirs for m in sorted(d.rglob("pipeline_meta.json"))):
         run_dir = meta_file.parent
         if "backup" in run_dir.relative_to(scene_dir).parts:
             continue
@@ -220,6 +219,8 @@ def collect_results(root: Path) -> Tuple[Dict[str, List[SfmRecord]], Dict[str, L
     for base in (root / "outputs", root / "data"):
         if base.is_dir():
             scenes.update(d.name for d in base.iterdir() if d.is_dir() and not d.name.startswith("."))
+    scenes.discard("runs")
+    scenes.update(d.name for d in root.glob("outputs/runs/*/*") if d.is_dir())
 
     sfm: Dict[str, List[SfmRecord]] = {}
     runs: Dict[str, List[RunRecord]] = {}

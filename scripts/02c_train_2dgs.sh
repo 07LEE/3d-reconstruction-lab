@@ -12,7 +12,7 @@ train_extra_args
 
 log_info "Starting 2D Gaussian Splatting Training (Scene: $SCENE_NAME)..."
 bench_start
-python third_party/2d-gaussian-splatting/train.py \
+train_run python third_party/2d-gaussian-splatting/train.py \
     -s "$TARGET_DATA_DIR" \
     -m "$MODEL_OUTPUT" \
     -r "$DOWNSAMPLE_RATE" \
