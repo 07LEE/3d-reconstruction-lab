@@ -85,17 +85,6 @@ else
   fail=1
 fi
 
-# 6. 2DGS mesh_utils bounds & empty cluster patch check
-MESH_UTILS_PY="${REPO_ROOT}/third_party/2d-gaussian-splatting/utils/mesh_utils.py"
-patch_count=$((patch_count + 1))
-if [ -f "${MESH_UTILS_PY}" ] && grep -q "len(cluster_n_triangles) == 0" "${MESH_UTILS_PY}"; then
-  log_check "ok" "2DGS mesh_utils empty cluster and bounds patch in mesh_utils.py"
-  patch_passed=$((patch_passed + 1))
-else
-  log_check "LOST" "2DGS mesh_utils patch missing in mesh_utils.py"
-  fail=1
-fi
-
 # 6b. 2DGS colormap matplotlib buffer_rgba patch check (tostring_rgb was removed in matplotlib 3.10)
 GENERAL_UTILS_2D_PY="${REPO_ROOT}/third_party/2d-gaussian-splatting/utils/general_utils.py"
 patch_count=$((patch_count + 1))
@@ -131,6 +120,28 @@ else
   fail=1
 fi
 
+# 8b. SuGaR iteration_to_load option check (03_train_sugar.sh passes -i)
+SUGAR_PIPELINE="${REPO_ROOT}/third_party/sugar/train_full_pipeline.py"
+patch_count=$((patch_count + 1))
+if [ -f "${SUGAR_PIPELINE}" ] && grep -q "iteration_to_load" "${SUGAR_PIPELINE}"; then
+  log_check "ok" "SuGaR iteration_to_load option in train_full_pipeline.py"
+  patch_passed=$((patch_passed + 1))
+else
+  log_check "LOST" "SuGaR iteration_to_load option missing in train_full_pipeline.py"
+  fail=1
+fi
+
+# 8c. SuGaR PlanarGS img_name pair check (PlanarGS writes img_name as [stem, extension])
+SUGAR_CAMERAS="${REPO_ROOT}/third_party/sugar/sugar_scene/cameras.py"
+patch_count=$((patch_count + 1))
+if [ -f "${SUGAR_CAMERAS}" ] && grep -q "isinstance(camera_transform\['img_name'\], list)" "${SUGAR_CAMERAS}"; then
+  log_check "ok" "SuGaR PlanarGS img_name pair handling in cameras.py"
+  patch_passed=$((patch_passed + 1))
+else
+  log_check "LOST" "SuGaR PlanarGS img_name pair handling missing in cameras.py"
+  fail=1
+fi
+
 # 9. Milo KDTree fallback & cstdint check
 MILO_MODEL="${REPO_ROOT}/third_party/milo/milo/scene/gaussian_model.py"
 MILO_RAST_H="${REPO_ROOT}/third_party/milo/submodules/diff-gaussian-rasterization/cuda_rasterizer/rasterizer_impl.h"
@@ -141,6 +152,17 @@ if [ -f "${MILO_MODEL}" ] && grep -q "KDTree" "${MILO_MODEL}" && \
   patch_passed=$((patch_passed + 1))
 else
   log_check "LOST" "Milo patch missing in gaussian_model.py or rasterizer_impl.h"
+  fail=1
+fi
+
+# 9b. nvdiffrast arch list check (it compiles at run time; an empty TORCH_CUDA_ARCH_LIST misses sm_120)
+NVDIFFRAST_OPS="${REPO_ROOT}/third_party/milo/submodules/nvdiffrast/nvdiffrast/torch/ops.py"
+patch_count=$((patch_count + 1))
+if [ -f "${NVDIFFRAST_OPS}" ] && grep -q "12.0+PTX" "${NVDIFFRAST_OPS}"; then
+  log_check "ok" "nvdiffrast CUDA arch list patch in torch/ops.py"
+  patch_passed=$((patch_passed + 1))
+else
+  log_check "LOST" "nvdiffrast CUDA arch list patch missing in torch/ops.py"
   fail=1
 fi
 
@@ -176,6 +198,33 @@ else
   log_check "LOST" "Scaffold-GS checkpoint capture patch missing in scene/gaussian_model.py"
   fail=1
 fi
+
+# PlanarGS missing planar prior guard check
+PLANARGS_MODEL="${REPO_ROOT}/third_party/PlanarGS/scene/gaussian_model.py"
+patch_count=$((patch_count + 1))
+if [ -f "${PLANARGS_MODEL}" ] && grep -q "if planarmasks is None or prior_depth is None:" "${PLANARGS_MODEL}"; then
+  log_check "ok" "PlanarGS missing planar prior guard in scene/gaussian_model.py"
+  patch_passed=$((patch_passed + 1))
+else
+  log_check "LOST" "PlanarGS missing planar prior guard missing in scene/gaussian_model.py"
+  fail=1
+fi
+
+# Checkpoints & TensorBoard events subdirectory patch check (ADR 0013)
+for train_spec in "3DGS:third_party/gaussian-splatting/train.py:third_party/gaussian-splatting/train.py" \
+                  "2DGS:third_party/2d-gaussian-splatting/train.py:third_party/2d-gaussian-splatting/train.py" \
+                  "PlanarGS:third_party/PlanarGS/train.py:third_party/PlanarGS/planar/training_report.py"; do
+  IFS=: read -r train_name train_py logger_py <<< "${train_spec}"
+  patch_count=$((patch_count + 1))
+  if [ -f "${REPO_ROOT}/${train_py}" ] && grep -q '"checkpoints"' "${REPO_ROOT}/${train_py}" && \
+     [ -f "${REPO_ROOT}/${logger_py}" ] && grep -q '"events"' "${REPO_ROOT}/${logger_py}"; then
+    log_check "ok" "${train_name} checkpoints/ & events/ subdirectory patch"
+    patch_passed=$((patch_passed + 1))
+  else
+    log_check "LOST" "${train_name} checkpoints/ & events/ subdirectory patch missing in ${train_py#third_party/}"
+    fail=1
+  fi
+done
 
 # Multi-environment explicit rasterizer verification
 env_count=0

@@ -67,15 +67,21 @@ def compute_mesh_hygiene_and_topology(mesh_path: str | Path, check_self_intersec
             "sliver_ratio_pct": 0.0,
             "self_intersecting_faces": 0,
         }
+    if not isinstance(tm, trimesh.Trimesh):
+        raise ValueError(f"Unsupported geometry type {type(tm).__name__}: {path_obj}")
+
+    # A textured OBJ (SuGaR) gives every face its own vertices; merge by position so topology is measured on the surface
+    tm.merge_vertices(merge_tex=True, merge_norm=True)
 
     num_vertices = len(tm.vertices)
     num_faces = len(tm.faces)
     is_watertight = bool(tm.is_watertight)
     is_manifold = bool(tm.is_winding_consistent)
 
-    # Connected components and Euler characteristic
+    # Connected components are counted from face labels; tm.split() builds a mesh per component and ran out of memory
     try:
-        num_connected_components = len(tm.split(only_watertight=False))
+        labels = trimesh.graph.connected_component_labels(tm.face_adjacency, node_count=num_faces)
+        num_connected_components = int(labels.max()) + 1 if num_faces else 0
     except Exception:
         num_connected_components = -1
 
@@ -101,7 +107,9 @@ def compute_mesh_hygiene_and_topology(mesh_path: str | Path, check_self_intersec
     if check_self_intersect:
         print("[Eval] Checking self-intersecting faces (may take extra time)...")
         try:
-            self_intersecting_faces = len(trimesh.invalid.inspect_self_intersections(tm))
+            o3d_mesh = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(tm.vertices), o3d.utility.Vector3iVector(tm.faces))
+            pairs = np.asarray(o3d_mesh.get_self_intersecting_triangles())
+            self_intersecting_faces = int(len(np.unique(pairs))) if len(pairs) else 0
         except Exception as e:
             print(f"[Warn] Self-intersection check failed: {e}")
             self_intersecting_faces = -1
@@ -150,7 +158,9 @@ def resolve_scene_alignment_reference(mesh_path: Path) -> Tuple[Optional[Path], 
     if idx + 1 >= len(parts) - 1:
         return None, None
     root = Path(*parts[:idx])
-    scene_dir = root / "outputs" / parts[idx + 1]
+    # outputs/<scene>/... or, for a RUN_NAME run, outputs/runs/<name>/<scene>/...
+    depth = 4 if parts[idx + 1] == "runs" and idx + 3 < len(parts) - 1 else 2
+    scene_dir = root.joinpath(*parts[idx:idx + depth])
 
     meta: Dict[str, Any] = {}
     for directory in [mesh_path.parent, *mesh_path.parent.parents]:
@@ -210,7 +220,7 @@ def resolve_transform(args: argparse.Namespace, mesh_file: Path, out_dir: Path) 
         if ref_path is None:
             print("[Warn] No SfM sparse model found for this mesh; aligning the mesh itself to GT. "
                   "Meshes aligned this way are not in a shared frame. Pass --align-ref to fix.")
-        elif cache_file is None:
+        elif cache_file is None and cache_dir is not None:
             cache_file = cache_dir / f"sim3_{ref_path.resolve().name}_{gt_path.stem}.json"
     elif args.align_ref != "mesh":
         ref_path = Path(args.align_ref)
@@ -344,7 +354,7 @@ def main() -> None:
     if hygiene_res['self_intersecting_faces'] >= 0:
         print(f"Self-Intersecting Faces: {hygiene_res['self_intersecting_faces']:,}")
 
-    if gt_res:
+    if gt_res and alignment is not None:
         print("--------------------------------------------------")
         print(f"Alignment: {alignment.get('source', 'file')} | Fitness: {alignment.get('fitness', '-')} "
               f"| Inlier RMSE: {alignment.get('inlier_rmse_m', '-')} m | Ambiguous: {alignment.get('ambiguous', '-')}")

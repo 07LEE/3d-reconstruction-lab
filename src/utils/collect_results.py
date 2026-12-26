@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import sqlite3
 import re
 import struct
 from dataclasses import dataclass, field
@@ -101,6 +103,7 @@ class SfmRecord:
     total_images: Optional[int]
     points: Optional[int]
     active: bool
+    images_sha256: Optional[str] = None
     timing: Optional[Dict[str, Any]] = None
 
 @dataclass
@@ -152,13 +155,15 @@ def collect_sfm(root: Path, scene: str, stage_by_dir: Dict[str, Dict[str, Any]])
             total_images=info.get("num_images_total"),
             points=read_colmap_bin_count(method_dir / "points3D.bin"),
             active=(method_dir.name == active),
+            images_sha256=info.get("images_sha256"),
             timing=stage_by_dir.get(rel_dir),
         ))
     return records
 
 def collect_mesh_evals(run_dir: Path, root: Path) -> List[Dict[str, Any]]:
     evals = []
-    for result_file in sorted(run_dir.glob("eval/**/eval_results.json")):
+    # eval_mesh writes eval/ next to the mesh, which can sit below the run directory (SuGaR: refined_mesh/<scene>/)
+    for result_file in sorted(run_dir.glob("**/eval/**/eval_results.json")):
         data = load_json(result_file)
         if not isinstance(data, dict):
             continue
@@ -173,12 +178,11 @@ def collect_mesh_evals(run_dir: Path, root: Path) -> List[Dict[str, Any]]:
     return evals
 
 def collect_runs(root: Path, scene: str, stage_by_dir: Dict[str, Dict[str, Any]], nvs_by_dir: Dict[str, Dict[str, Any]]) -> List[RunRecord]:
-    scene_dir = root / "outputs" / scene
-    if not scene_dir.is_dir():
-        return []
+    # The default folder of the scene, then one folder per RUN_NAME
+    scene_dirs = [root / "outputs" / scene, *sorted(root.glob(f"outputs/runs/*/{scene}"))]
 
     runs = []
-    for meta_file in sorted(scene_dir.rglob("pipeline_meta.json")):
+    for scene_dir, meta_file in ((d, m) for d in scene_dirs for m in sorted(d.rglob("pipeline_meta.json"))):
         run_dir = meta_file.parent
         if "backup" in run_dir.relative_to(scene_dir).parts:
             continue
@@ -215,6 +219,8 @@ def collect_results(root: Path) -> Tuple[Dict[str, List[SfmRecord]], Dict[str, L
     for base in (root / "outputs", root / "data"):
         if base.is_dir():
             scenes.update(d.name for d in base.iterdir() if d.is_dir() and not d.name.startswith("."))
+    scenes.discard("runs")
+    scenes.update(d.name for d in root.glob("outputs/runs/*/*") if d.is_dir())
 
     sfm: Dict[str, List[SfmRecord]] = {}
     runs: Dict[str, List[RunRecord]] = {}
@@ -285,9 +291,9 @@ def render_markdown(sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunRec
         lines += [f"## Scene: `{scene}`", ""]
 
         if scene in sfm:
-            lines += ["### Step 1: SfM", "", "| Method | Active | Registered / Total Images | Sparse Points | Time |", "| --- | --- | --- | --- | --- |"]
+            lines += ["### Step 1: SfM", "", "| Method | Active | Registered / Total Images | Sparse Points | Input | Time |", "| --- | --- | --- | --- | --- | --- |"]
             for r in sfm[scene]:
-                lines.append(f"| {r.method} | {_fmt(r.active)} | {_fmt(r.registered_images)} / {_fmt(r.total_images)} | {_fmt(r.points)} | {_fmt_time(r.timing)} |")
+                lines.append(f"| {r.method} | {_fmt(r.active)} | {_fmt(r.registered_images)} / {_fmt(r.total_images)} | {_fmt(r.points)} | {_fmt((r.images_sha256 or '')[:12] or None)} | {_fmt_time(r.timing)} |")
             lines.append("")
 
         scene_runs = runs.get(scene, [])
@@ -351,7 +357,7 @@ def render_markdown(sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunRec
 CSV_FIELDS = [
     "scene", "step", "engine", "output_dir", "active_sfm", "iterations", "holdout", "psnr", "ssim", "lpips",
     "primitives", "model_mb", "mesh", "vertices", "faces", "watertight", "chamfer_l1_m", "fscore", "precision", "recall",
-    "fscore_threshold_m", "hausdorff_95_m", "gt_coverage_pct", "align_fitness", "metrics_version", "registered_images", "total_images", "sparse_points", "elapsed_seconds", "resumed_from",
+    "fscore_threshold_m", "hausdorff_95_m", "gt_coverage_pct", "align_fitness", "metrics_version", "registered_images", "total_images", "sparse_points", "images_sha256", "elapsed_seconds", "resumed_from",
     "gpu", "torch", "git_commit",
 ]
 
@@ -373,7 +379,7 @@ def build_csv_rows(sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunReco
         for r in records:
             rows.append({"scene": scene, "step": "sfm", "engine": r.method, "output_dir": r.rel_dir,
                          "registered_images": r.registered_images, "total_images": r.total_images,
-                         "sparse_points": r.points, **timing_fields(r.timing)})
+                         "sparse_points": r.points, "images_sha256": r.images_sha256, **timing_fields(r.timing)})
     for scene, records in runs.items():
         for r in records:
             base = {"scene": scene, "step": r.kind, "engine": r.engine, "output_dir": r.rel_dir,
@@ -397,8 +403,65 @@ def build_csv_rows(sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunReco
                 rows.append(base)
     return rows
 
+DB_SCHEMA = """
+CREATE TABLE sfm_models (scene TEXT, method TEXT, output_dir TEXT PRIMARY KEY, images_sha256 TEXT, total_images INTEGER,
+                         registered_images INTEGER, sparse_points INTEGER, active INTEGER);
+CREATE TABLE runs (id INTEGER PRIMARY KEY, recorded_at TEXT, scene TEXT, stage TEXT, output_dir TEXT, elapsed_seconds REAL,
+                   resumed_from TEXT, gpu TEXT, driver TEXT, torch TEXT, git_commit TEXT, git_dirty INTEGER, metadata TEXT);
+CREATE TABLE results (id INTEGER PRIMARY KEY, scene TEXT, step TEXT, engine TEXT, output_dir TEXT, mesh TEXT);
+CREATE TABLE metrics (result_id INTEGER REFERENCES results(id), name TEXT, value REAL, PRIMARY KEY (result_id, name));
+"""
+
+def _sql(*values: Any) -> List[Any]:
+    """Replaces what SQLite cannot store (nested values, integers over 64 bits) with NULL."""
+    return [v if isinstance(v, (str, float)) or (isinstance(v, int) and -2**63 <= v < 2**63) else None for v in values]
+
+def write_database(path: Path, benchmark_file: Path, sfm: Dict[str, List[SfmRecord]], runs: Dict[str, List[RunRecord]]) -> None:
+    """Rebuilds the SQLite database from the collected records and the whole timing history.
+
+    The JSON files stay the source of truth, so the database can be deleted and rebuilt at any time.
+    Join runs to results and sfm_models on output_dir.
+    """
+    tmp = path.with_suffix(".db.tmp")
+    tmp.unlink(missing_ok=True)
+    db = sqlite3.connect(tmp)
+    try:
+        with db:
+            db.executescript(DB_SCHEMA)
+            db.executemany(
+                "INSERT INTO sfm_models VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [_sql(r.scene, r.method, r.rel_dir, r.images_sha256, r.total_images, r.registered_images, r.points, r.active)
+                 for records in sfm.values() for r in records],
+            )
+            entries = load_json(benchmark_file)
+            for entry in entries if isinstance(entries, list) else []:
+                if not isinstance(entry, dict):
+                    continue
+                meta, env = (value if isinstance(value, dict) else {} for value in (entry.get("metadata"), entry.get("env")))
+                db.execute(
+                    "INSERT INTO runs VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    _sql(entry.get("timestamp"), entry.get("dataset"), entry.get("stage"), entry.get("output_dir"),
+                     entry.get("elapsed_seconds"), meta.get("resumed_from") or None, env.get("gpu"), env.get("driver"),
+                     env.get("torch"), env.get("git_commit"), env.get("git_dirty"), json.dumps(meta)),
+                )
+            for row in build_csv_rows(sfm, runs):
+                result_id = db.execute(
+                    "INSERT INTO results VALUES (NULL, ?, ?, ?, ?, ?)",
+                    _sql(*(row.get(k) for k in ("scene", "step", "engine", "output_dir", "mesh"))),
+                ).lastrowid
+                db.executemany(
+                    "INSERT INTO metrics VALUES (?, ?, ?)",
+                    [(result_id, name, *_sql(value)) for name, value in row.items()
+                     if name != "elapsed_seconds" and isinstance(value, (int, float))],
+                )
+        db.close()
+        os.replace(tmp, path)
+    finally:
+        db.close()
+        tmp.unlink(missing_ok=True)
+
 def write_reports(root: Path, publish: Optional[Path] = None) -> Tuple[Path, Path]:
-    """Writes outputs/results_summary.md and outputs/results_runs.csv, optionally copying the Markdown."""
+    """Writes results_summary.md, results_runs.csv and results.db under outputs/, optionally copying the Markdown."""
     sfm, runs = collect_results(root)
     outputs_dir = root / "outputs"
     outputs_dir.mkdir(parents=True, exist_ok=True)
@@ -417,6 +480,8 @@ def write_reports(root: Path, publish: Optional[Path] = None) -> Tuple[Path, Pat
     if publish is not None:
         publish.parent.mkdir(parents=True, exist_ok=True)
         publish.write_text(markdown + "\n", encoding="utf-8")
+
+    write_database(outputs_dir / "results.db", outputs_dir / "benchmark_timings.json", sfm, runs)
     return md_path, csv_path
 
 def main() -> None:
@@ -430,6 +495,7 @@ def main() -> None:
     md_path, csv_path = write_reports(root, publish)
     print(f"[Results] Wrote {md_path}")
     print(f"[Results] Wrote {csv_path}")
+    print(f"[Results] Wrote {csv_path.with_name('results.db')}")
     if publish is not None:
         print(f"[Results] Published Markdown report to {publish}")
 

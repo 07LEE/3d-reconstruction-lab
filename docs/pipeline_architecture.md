@@ -2,7 +2,7 @@
 title: Pipeline Architecture Guide
 description: Technical architecture, stage workflows, and execution guide for the 3DRC reconstruction pipeline.
 category: guide
-last_updated: 2026-10-26
+last_updated: 2026-10-30
 ---
 
 # 3DRC Pipeline Architecture Guide
@@ -60,7 +60,7 @@ Datasets must follow the standard COLMAP / Inria directory structure (`images/`,
 
 ### Scene Selection
 
-Each step resolves the scene in this order: the dataset path argument (`data/<scene_name>`), the `SCENE_NAME` environment variable, then the most recently modified directory in `data/`. The last fallback prints a warning because any write into `data/<scene>/` (e.g. the SfM cache) changes which scene it picks. Set `REQUIRE_SCENE=true` to make a missing scene an error instead.
+Commands are run with `./scripts/run_3drc.sh <command>` or `python 3drc.py <command>`; both go to src/cli/main.py, which parses the arguments once and calls the stage scripts with fixed positional arguments ([ADR 0022](adr/0022-python-cli-as-the-canonical-entry-point.md)). The scene is resolved once per command in this order: `--dataset data/<scene_name>`, the `SCENE_NAME` environment variable, then the most recently modified directory in `data/`. The last fallback prints a warning because any write into `data/<scene>/` (e.g. the SfM cache) changes which scene it picks. Set `REQUIRE_SCENE=true` to make a missing scene an error instead.
 
 ### Download & Preprocessing Commands
 
@@ -97,6 +97,22 @@ SFM_STRATEGY="sequential+retrieval" ./scripts/01_sfm_hloc.sh hloc data/<multi_vi
 
 # Transformer-based instant pose estimation (VGGT)
 ./scripts/01_sfm_hloc.sh vggt
+```
+
+### Input Check
+
+Before SfM starts, every image below the input directory is decoded. The run stops and lists the files when one cannot be read, or when images that share a camera differ in resolution (all images with `CAMERA_MODE=SINGLE`, each folder with `PER_FOLDER`).
+
+### Step 1 Report
+
+After a successful reconstruction, `01_sfm_hloc.sh` writes `data/<scene>/sparse/<method>/report/sfm_report.md` with `trajectory.png` (top and side views of the camera path in capture order, viewing directions, and pose jumps) and `per_image.png` (reprojection error and observed 3D points per frame, unregistered frames marked). Capture order is the natural sort of image names, and the vertical axis is the mean camera up direction, so the side view assumes upright images. A pose jump is a step between consecutive frames of the same video longer than 5x the median step.
+
+```bash
+# Regenerate the report
+python -m src.sfm.sfm_report data/<scene> --method hloc
+
+# Open the colored sparse points, cameras and capture-order trajectory in an Open3D window
+python -m src.viz.visualize_model --model_path data/<scene> --method hloc
 ```
 
 ## Step 2: 3D & 2D Gaussian Training
@@ -146,6 +162,40 @@ By default, training scripts save intermediate model checkpoints at `10000`, `20
 # Custom checkpoint interval (e.g. save every 5,000 iterations)
 GS_CHECKPOINT_INTERVAL=5000 ./scripts/02_train_3dgs.sh data/<scene_name>
 ```
+
+### Reusing a Model Directory
+
+Running a training stage again on the same scene works in the same model directory.
+
+- When an earlier run left a checkpoint, the stage resumes from the latest one. A checkpoint that is already at the target iteration means the model is finished, so the stage reports that and ends without starting the trainer.
+- Resuming sets `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` for the trainer, because newer torch versions refuse these checkpoints by default. This relies on every checkpoint in a model directory having been written by the pipeline itself.
+- A checkpoint older than the SfM sparse points is ignored and the stage trains from scratch.
+- A directory that holds a model trained with the other `GS_EVAL_MODE` setting is refused. The trainers rewrite cfg_args on every start and restore whatever checkpoint they are given, so continuing such a model would keep the test views in training while cfg_args claims a holdout split, and the NVS evaluation would accept it. Move or delete the directory to train from scratch.
+
+### Adding a Training Backend
+
+A training backend is one row in configs/backends.txt plus one stage script. The row drives the train command, the shortcut and the help text of the CLI (src/cli/main.py), the model directory and evaluation repository used by the NVS evaluation, and the rasterizer build chosen by activate_backend.sh. The columns are explained at the top of the file.
+
+The stage scripts share their dataset, checkpoint and bookkeeping steps through scripts/utils/train_stage.sh, so a backend script only declares its trainer command:
+
+```bash
+source "$(dirname "$0")/utils/train_stage.sh"
+
+train_env <backend> "$@"                # config, backend environment, patch verification
+train_dataset <output_subdir> "$@"      # SfM model, images link, outputs/<scene_name>/<output_subdir>/
+train_extra_args                        # EXTRA_TRAIN_ARGS: --eval, checkpoint, save and resume arguments
+
+bench_start
+python third_party/<repo>/train.py -s "$TARGET_DATA_DIR" -m "$MODEL_OUTPUT" ... "${EXTRA_TRAIN_ARGS[@]}"
+
+train_finish <bench_stage> "<engine name>"   # timing record and pipeline_meta.json
+```
+
+- The trainer command stays in each script because its flags differ per backend. 02c_train_2dgs.sh is a minimal example.
+- `train_env` and `train_dataset` are separate so a backend can prepare its toolchain in between (PlanarGS sources the CUDA build environment there).
+- The repo column must be a submodule under third_party/, and the variant column must be one of the rasterizer builds made by scripts/00_setup_environment.sh. A backend with a rasterizer build of its own also needs entries in that script and in scripts/utils/verify_patches.sh. Submodules and patches are covered in the [Submodule Patches Guide](submodule_patches.md).
+- The mesh rules (SuGaR needs a 3dgs or planargs model, TSDF needs a 2dgs model) are not in the registry; they are MESH_SOURCES in src/cli/main.py.
+- The backend tables in tests/scripts/test_training_stages.py, tests/scripts/test_activate_backend.py and tests/scripts/test_nvs_backend.py pin each backend's command lines, so a new backend gets a row there. tests/smoke_test/run_smoke_test.sh runs every backend end to end on a GPU.
 
 ## Step 3: 3D Mesh Reconstruction (SuGaR, MILo & TSDF)
 
@@ -227,24 +277,37 @@ python -m src.mesh.eval_mesh --mesh outputs/<scene_name>/mesh/sugar/sugarfine_me
 Renders held-out test views with the backend's own `render.py --skip_train` and computes PSNR / SSIM / LPIPS with its `metrics.py`. Metrics are written to `<model_dir>/results.json` and `per_view.json`.
 
 - The model must be trained with `GS_EVAL_MODE="true"` (every 8th view held out). Models without `eval=True` in `cfg_args` are rejected.
-- The backend is inferred from the output path (`3dgs/inria_30k`, `3dgs/planargs`, `2dgs`, `scaffoldgs`, `mipsplatting`); override with `NVS_BACKEND`.
+- A model trained without the holdout cannot be switched over by training again in its directory, because the stage refuses that (see Reusing a Model Directory). Move or delete the directory and train with `GS_EVAL_MODE="true"` from scratch.
+- The backend is inferred from the model directory below outputs/<scene_name>/ (3dgs/inria_30k, 3dgs/planargs, 2dgs, scaffoldgs, mipsplatting, as listed in configs/backends.txt), so a scene or parent directory that carries a backend's name does not matter. Override with `NVS_BACKEND`.
 
 ```bash
-GS_EVAL_MODE=true ./scripts/run_3drc.sh train 2dgs data/<scene_name>   # or set GS_EVAL_MODE in configs/default_config.sh
-./scripts/run_3drc.sh nvs data/<scene_name> 2dgs
+GS_EVAL_MODE=true ./scripts/run_3drc.sh train 2dgs --dataset data/<scene_name>   # or set GS_EVAL_MODE in configs/default_config.sh
+./scripts/run_3drc.sh nvs --dataset data/<scene_name> --model 2dgs
 ```
 
 ## Results Aggregation (`src/utils/collect_results.py`)
 
-Stage scripts append runtime entries to `outputs/benchmark_timings.json` (stage, output directory, parameters, `resumed_from`, GPU / driver / torch / git commit fingerprint). The collector joins them with:
+Stage scripts append runtime entries to `outputs/benchmark_timings.json` (stage, output directory, parameters, `resumed_from`, GPU / driver / torch / git commit fingerprint). Writes are locked, and a file that cannot be read is renamed to `benchmark_timings.json.corrupt-<time>` instead of being overwritten. The collector joins them with:
 
 | Source | Metrics |
 | --- | --- |
-| `data/<scene>/sparse/<method>/` | Registered / total images, sparse point count |
+| `data/<scene>/sparse/<method>/` | Registered / total images, sparse point count, input image hash (`sfm_info.json`) |
 | `outputs/<scene>/<model>/results.json`, `cfg_args`, `point_cloud/` | PSNR, SSIM, LPIPS, holdout flag, primitive count, model size |
 | `outputs/<scene>/mesh/<engine>/eval/<mesh>/eval_results.json` | Vertices, faces, watertightness, sliver ratio, Chamfer L1, F-score / precision / recall, HD95, GT coverage, alignment fitness |
 
 ```bash
-./scripts/run_3drc.sh results                          # outputs/results_summary.md + outputs/results_runs.csv
+./scripts/run_3drc.sh results                          # outputs/results_summary.md, results_runs.csv and results.db
 ./scripts/run_3drc.sh results --publish docs/results.md  # also write a tracked copy
+```
+
+`outputs/results.db` is an SQLite database rebuilt on every `results` run; images and models stay as files. `sfm_models` holds one row per SfM model with its input hash, `results` one row per current output with its numbers (scores, sizes, counts, flags) in `metrics`, and `runs` every recorded stage run with its environment. A training run's `metadata` holds the trainer command line in `command`; options it does not name are the defaults of that commit. An SfM run's `metadata` holds `registered_images`, `registration_rate`, `sparse_points` and `mean_reprojection_error`.
+
+`runs` is a history, so joining it to `results` on `output_dir` alone repeats each result once per run. Pick one run, for example the latest that is not an NVS evaluation:
+
+```bash
+sqlite3 -header outputs/results.db "
+SELECT x.scene, x.engine, m.value AS primitives, r.git_commit, r.elapsed_seconds
+FROM results x
+JOIN metrics m ON m.result_id = x.id AND m.name = 'primitives'
+JOIN runs r ON r.id = (SELECT MAX(id) FROM runs WHERE output_dir = x.output_dir AND stage NOT LIKE 'nvs_eval%')"
 ```

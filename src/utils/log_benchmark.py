@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import shutil
@@ -56,7 +57,8 @@ def collect_env_fingerprint(project_root: Path = PROJECT_ROOT) -> Dict[str, Any]
         "driver": driver,
         "torch": torch_version,
         "conda_env": os.environ.get("CONDA_DEFAULT_ENV"),
-        "git_commit": commit,
+        # An image has no .git, so its build passes the commit in GIT_COMMIT
+        "git_commit": commit or os.environ.get("GIT_COMMIT") or None,
         "git_dirty": bool(dirty) if commit else None,
     }
 
@@ -97,14 +99,6 @@ def record_stage_timing(stage_name: str, dataset_name: str, elapsed_seconds: flo
     """
     benchmark_file.parent.mkdir(parents=True, exist_ok=True)
 
-    entries = []
-    if benchmark_file.is_file():
-        try:
-            with open(benchmark_file, "r", encoding="utf-8") as f:
-                entries = json.load(f)
-        except Exception:
-            entries = []
-
     readable_time = time.strftime("%H:%M:%S", time.gmtime(elapsed_seconds))
     entry = {
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -117,11 +111,26 @@ def record_stage_timing(stage_name: str, dataset_name: str, elapsed_seconds: flo
         "env": collect_env_fingerprint() if fingerprint else {},
     }
 
-    entries.append(entry)
-    tmp_file = benchmark_file.with_suffix(".json.tmp")
-    with open(tmp_file, "w", encoding="utf-8") as f:
-        json.dump(entries, f, indent=2)
-    os.replace(tmp_file, benchmark_file)
+    # Stages can finish at the same time, so the read-modify-write is locked
+    with open(benchmark_file.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        entries = []
+        if benchmark_file.is_file():
+            try:
+                entries = json.loads(benchmark_file.read_text(encoding="utf-8"))
+            except ValueError:
+                entries = None
+            if not isinstance(entries, list):
+                backup = benchmark_file.with_name(f"{benchmark_file.name}.corrupt-{datetime.now():%Y%m%d-%H%M%S-%f}")
+                os.replace(benchmark_file, backup)
+                print(f"[Benchmark Log] Unreadable {benchmark_file.name} kept as {backup.name}")
+                entries = []
+
+        entries.append(entry)
+        tmp_file = benchmark_file.with_suffix(".json.tmp")
+        with open(tmp_file, "w", encoding="utf-8") as f:
+            json.dump(entries, f, indent=2)
+        os.replace(tmp_file, benchmark_file)
 
     print(f"[Benchmark Log] Recorded {stage_name} for '{dataset_name}': {elapsed_seconds:.2f}s ({readable_time})")
 

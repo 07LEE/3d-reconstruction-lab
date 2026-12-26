@@ -46,7 +46,8 @@ fi
 DATA_DIR="data/${SCENE_NAME}"
 IMAGE_DIR="${DATA_DIR}/raw_images"
 HLOC_RECON="${DATA_DIR}/cache"
-OUTPUT_DIR="outputs"
+# RUN_NAME gives a run its own folder, so that runs with other settings do not overwrite each other
+OUTPUT_DIR="outputs${RUN_NAME:+/runs/$RUN_NAME}"
 
 # Hardware Environment Flags
 export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-12.0+PTX}"
@@ -54,11 +55,11 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 # SfM parameters
 SFM_METHOD="hloc"  # Options: hloc, sfm, fastmap, vggt
-SFM_STRATEGY="sequential"  # Options: sequential, exhaustive, sequential+retrieval
-SFM_OVERLAP=100
-SFM_RETRIEVAL_K=30
-export CAMERA_MODE="SINGLE"  # Options: SINGLE, PER_FOLDER, PER_IMAGE, AUTO
-export CAMERA_MODEL="SIMPLE_RADIAL"  # Options: SIMPLE_RADIAL, PINHOLE, OPENCV
+SFM_STRATEGY="${SFM_STRATEGY:-sequential}"  # Options: sequential, exhaustive, sequential+retrieval
+SFM_OVERLAP="${SFM_OVERLAP:-100}"
+SFM_RETRIEVAL_K="${SFM_RETRIEVAL_K:-30}"
+export CAMERA_MODE="${CAMERA_MODE:-SINGLE}"  # Options: SINGLE, PER_FOLDER, PER_IMAGE, AUTO
+export CAMERA_MODEL="${CAMERA_MODEL:-SIMPLE_RADIAL}"  # Options: SIMPLE_RADIAL, PINHOLE, OPENCV
 
 # 3DGS training parameters
 DOWNSAMPLE_RATE="${DOWNSAMPLE_RATE:-4}"
@@ -69,17 +70,17 @@ export GS_CHECKPOINT_INTERVAL="${GS_CHECKPOINT_INTERVAL:-10000}"  # Automaticall
 GS_EVAL_MODE="${GS_EVAL_MODE:-false}"  # Options: false (full reconstruction), true (holdout evaluation; required for Step 5b NVS metrics)
 
 # SuGaR parameters
-SUGAR_REGULARIZATION="dn_consistency"
-SUGAR_HIGH_POLY="True"
-SUGAR_REFINEMENT="short"
+SUGAR_REGULARIZATION="${SUGAR_REGULARIZATION:-dn_consistency}"
+SUGAR_HIGH_POLY="${SUGAR_HIGH_POLY:-True}"
+SUGAR_REFINEMENT="${SUGAR_REFINEMENT:-short}"
 
 # TSDF Mesh Extraction parameters
 TSDF_VOXEL_SIZE="${TSDF_VOXEL_SIZE:-0.01}"
 TSDF_DEPTH_TRUNC="${TSDF_DEPTH_TRUNC:-3.0}"
 
 # MILo parameters
-MILO_IMP_METRIC="indoor"  # Options: indoor, outdoor
-MILO_RASTERIZER="radegs"  # Options: radegs, 2dgs, 3dgs
+MILO_IMP_METRIC="${MILO_IMP_METRIC:-indoor}"  # Options: indoor, outdoor
+MILO_RASTERIZER="${MILO_RASTERIZER:-radegs}"  # Options: radegs, 2dgs, 3dgs
 
 # Gaussian Grouping parameters
 GROUPING_DATASET="${SCENE_NAME}"

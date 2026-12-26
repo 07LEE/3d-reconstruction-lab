@@ -1,0 +1,28 @@
+diff --git a/nvdiffrast/torch/ops.py b/nvdiffrast/torch/ops.py
+index f366c02..18d87df 100644
+--- a/nvdiffrast/torch/ops.py
++++ b/nvdiffrast/torch/ops.py
+@@ -90,8 +90,8 @@ def _get_plugin(gl=False):
+             'torch_antialias.cpp',
+         ]
+ 
+-    # Some containers set this to contain old architectures that won't compile. We only need the one installed in the machine.
+-    os.environ['TORCH_CUDA_ARCH_LIST'] = ''
++    if not os.environ.get('TORCH_CUDA_ARCH_LIST'):
++        os.environ['TORCH_CUDA_ARCH_LIST'] = '12.0+PTX'
+ 
+     # On Linux, show a warning if GLEW is being forcibly loaded when compiling the GL plugin.
+     if gl and (os.name == 'posix') and ('libGLEW' in os.environ.get('LD_PRELOAD', '')):
+@@ -122,10 +122,10 @@ def _get_plugin(gl=False):
+ 
+     # Compile and load.
+     source_paths = [os.path.join(os.path.dirname(__file__), fn) for fn in source_files]
+-    torch.utils.cpp_extension.load(name=plugin_name, sources=source_paths, extra_cflags=common_opts+cc_opts, extra_cuda_cflags=common_opts+['-lineinfo'], extra_ldflags=ldflags, with_cuda=True, verbose=False)
++    mod = torch.utils.cpp_extension.load(name=plugin_name, sources=source_paths, extra_cflags=common_opts+cc_opts, extra_cuda_cflags=common_opts+['-lineinfo'], extra_ldflags=ldflags, with_cuda=True, verbose=True)
+ 
+     # Import, cache, and return the compiled module.
+-    _cached_plugin[gl] = importlib.import_module(plugin_name)
++    _cached_plugin[gl] = mod
+     return _cached_plugin[gl]
+ 
+ #----------------------------------------------------------------------------
