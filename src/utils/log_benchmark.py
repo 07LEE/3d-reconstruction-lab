@@ -57,7 +57,8 @@ def collect_env_fingerprint(project_root: Path = PROJECT_ROOT) -> Dict[str, Any]
         "driver": driver,
         "torch": torch_version,
         "conda_env": os.environ.get("CONDA_DEFAULT_ENV"),
-        "git_commit": commit,
+        # An image has no .git, so its build passes the commit in GIT_COMMIT
+        "git_commit": commit or os.environ.get("GIT_COMMIT") or None,
         "git_dirty": bool(dirty) if commit else None,
     }
 

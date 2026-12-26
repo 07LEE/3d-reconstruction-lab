@@ -1,0 +1,10 @@
+data
+outputs
+weights
+.ext*
+**/.git
+**/__pycache__
+**/*.egg-info
+**/*.so
+third_party/**/build
+third_party/**/output

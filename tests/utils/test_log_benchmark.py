@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.utils.log_benchmark import _normalize_output_dir, record_stage_timing
+from src.utils.log_benchmark import _normalize_output_dir, collect_env_fingerprint, record_stage_timing
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -65,3 +65,9 @@ def test_concurrent_records_are_all_kept(tmp_path):
 
     assert [p.wait() for p in procs] == [0] * 8
     assert len(json.loads(bench.read_text())) == 8
+
+
+def test_commit_comes_from_the_environment_without_git(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_COMMIT", "abc1234")
+    env = collect_env_fingerprint(tmp_path)
+    assert (env["git_commit"], env["git_dirty"]) == ("abc1234", None)
