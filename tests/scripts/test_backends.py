@@ -47,7 +47,7 @@ def test_registered_backends_can_be_activated():
 def test_names_can_be_joined_with_a_separator():
     result = shell('backend_names ", "')
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "3dgs, planargs, 2dgs, scaffoldgs, mipsplatting"
+    assert result.stdout.strip() == "3dgs, planargs, 2dgs, scaffoldgs, mipsplatting, pgsr"
 
 def test_variant_and_repo_lookups():
     result = shell('backend_variant planargs; backend_variant scaffoldgs; backend_repo 2dgs; backend_repo mipsplatting')
@@ -70,7 +70,7 @@ def test_paths_without_a_model_directory_are_not_inferred():
     assert shell('backend_infer "/ws/outputs/room/custom_run"').returncode != 0
 
 def test_names_are_space_separated_by_default():
-    assert shell("backend_names").stdout.split() == ["3dgs", "planargs", "2dgs", "scaffoldgs", "mipsplatting"]
+    assert shell("backend_names").stdout.split() == ["3dgs", "planargs", "2dgs", "scaffoldgs", "mipsplatting", "pgsr"]
 
 @pytest.mark.parametrize("call", ["backend_variant nerf", "backend_repo nerf"])
 def test_unknown_backends_fail_every_lookup(call):

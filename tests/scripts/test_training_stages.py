@@ -43,6 +43,16 @@ STAGES = {
         "engine": "2D Gaussian Splatting (Surfels)",
         "label": "Stage 2 (Training)",
     },
+    "pgsr": {
+        "script": "02f_train_pgsr.sh",
+        "model": "outputs/room/pgsr",
+        "cwd": ".",
+        "trainer": "third_party/PGSR/train.py",
+        "args": "-s data/room -m {model} -r 4 --data_device cpu --iterations {iters}",
+        "bench": "pgsr_train",
+        "engine": "PGSR (Planar-based Gaussian Splatting)",
+        "label": "Stage 2f (Training)",
+    },
     "scaffoldgs": {
         "script": "02d_train_scaffoldgs.sh",
         "model": "outputs/room/scaffoldgs",

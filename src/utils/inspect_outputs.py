@@ -105,7 +105,7 @@ def extract_artifact_info(file_path: Path, scene_dir: Path, active_sfm: Optional
         stage = "Stage 4 (Segmentation)"
     elif ext == ".json":
         stage = "Stage 5 (Eval)"
-    elif any(k in rel_parts for k in ["3dgs", "2dgs", "planargs", "point_cloud"]):
+    elif any(k in rel_parts for k in ["3dgs", "2dgs", "planargs", "pgsr", "point_cloud"]):
         stage = "Stage 2 (Training)"
     else:
         stage = "Artifact"

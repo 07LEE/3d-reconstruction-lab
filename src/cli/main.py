@@ -25,7 +25,7 @@ MESH_ENGINES = ("sugar", "tsdf", "milo", "none")
 # Mesh engines that read a specific model format, with the backends that can feed them
 MESH_SOURCES = {
     "sugar": (("3dgs", "planargs"), "SuGaR requires a 3DGS-format model (--train 3dgs or planargs)"),
-    "tsdf": (("2dgs",), "TSDF extraction requires a 2DGS model (--train 2dgs)"),
+    "tsdf": (("2dgs", "pgsr"), "TSDF extraction requires a 2DGS or PGSR model (--train 2dgs or pgsr)"),
 }
 # Commands whose arguments go unparsed to a Python tool: (message, command after the 3drc python)
 FORWARDED = {
