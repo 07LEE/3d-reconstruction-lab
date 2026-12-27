@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from src.cli import main as cli
@@ -92,6 +94,13 @@ def test_sfm_method_defaults_to_the_config(workspace):
     config.write_text(config.read_text().replace('SFM_METHOD="hloc"', 'SFM_METHOD="vggt"'))
     assert run(workspace, "sfm").returncode == 0
     assert calls(workspace) == ["01_sfm_hloc.sh vggt data/room"]
+
+
+def test_smoke_test_data_is_never_the_default_scene(workspace):
+    (workspace / "data" / "test").mkdir()
+    os.utime(workspace / "data" / "room", (0, 0))
+    assert run(workspace, "sfm").returncode == 0
+    assert calls(workspace) == ["01_sfm_hloc.sh hloc data/room"]
 
 
 @pytest.mark.parametrize("argv, expected", [
