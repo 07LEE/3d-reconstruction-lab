@@ -60,7 +60,7 @@ Datasets must follow the standard COLMAP / Inria directory structure (`images/`,
 
 ### Scene Selection
 
-Commands are run with `./scripts/run_3drc.sh <command>` or `python 3drc.py <command>`; both go to src/cli/main.py, which parses the arguments once and calls the stage scripts with fixed positional arguments ([ADR 0022](adr/0022-python-cli-as-the-canonical-entry-point.md)). The scene is resolved once per command in this order: `--dataset data/<scene_name>`, the `SCENE_NAME` environment variable, then the most recently modified directory in `data/`. The last fallback prints a warning because any write into `data/<scene>/` (e.g. the SfM cache) changes which scene it picks. Set `REQUIRE_SCENE=true` to make a missing scene an error instead.
+Commands are run with `./scripts/run_3drc.sh <command>` or `python 3drc.py <command>`; both go to src/cli/main.py, which parses the arguments once and calls the stage scripts with fixed positional arguments ([ADR 0022](adr/0022-python-cli-as-the-canonical-entry-point.md)). The scene is resolved once per command in this order: `--dataset data/<scene_name>`, the `SCENE_NAME` environment variable, then the most recently modified directory in `data/` other than `data/test/`. The last fallback prints a warning because any write into `data/<scene>/` (e.g. the SfM cache) changes which scene it picks. Set `REQUIRE_SCENE=true` to make a missing scene an error instead.
 
 ### Download & Preprocessing Commands
 

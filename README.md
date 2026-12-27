@@ -42,7 +42,7 @@ docker compose run --rm 3drc pipeline --dataset data/<scene_name> --method hloc 
 
 ## Settings
 
-- `SCENE_NAME`: scene to use without `--dataset` (default: the most recently modified folder in `data/`)
+- `SCENE_NAME`: scene to use without `--dataset` (default: the most recently modified folder in `data/`, not counting `data/test/`)
 - `GS_EVAL_MODE`: hold out views for `nvs` (default `false`)
 - `RUN_NAME`: keep this run's results in `outputs/runs/<name>/`, so that another run with other settings does not overwrite them
 - `GS_ITERATIONS`, `DOWNSAMPLE_RATE`: training length and image downscale (default `30000`, `4`)
