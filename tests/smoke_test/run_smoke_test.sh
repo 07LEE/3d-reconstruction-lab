@@ -3,7 +3,7 @@
 # 3DRC Fast End-to-End Pipeline Smoke Test Script
 # ==============================================================================
 # Location: tests/smoke_test/run_smoke_test.sh
-# Runs SfM and 7 training/mesh backends with reduced iterations (GS_ITERATIONS=3000)
+# Runs SfM and 8 training/mesh backends with reduced iterations (GS_ITERATIONS=3000)
 # on a subsampled dataset in data/test/smoke_test_100.
 # Features strict error reporting, automated artifact assertion, and TSDF mesh verification.
 # ==============================================================================
@@ -103,7 +103,16 @@ run_stage "Step 2c Mesh: 2DGS TSDF Mesh Extraction" \
     "outputs/${SCENE_NAME}/mesh/2dgs/tsdf_mesh.ply" \
     ./scripts/run_3drc.sh tsdf --dataset "${TARGET_DATASET}" --source-model 2dgs
 
-# 2b. PlanarGS Training (TSDF extraction supports only 2DGS models)
+# PGSR Training & TSDF Mesh Extraction
+run_stage "Step 2f: PGSR Training" \
+    "outputs/${SCENE_NAME}/pgsr/point_cloud/iteration_${GS_ITERATIONS}/point_cloud.ply" \
+    ./scripts/run_3drc.sh train pgsr --dataset "${TARGET_DATASET}"
+
+run_stage "Step 2f Mesh: PGSR TSDF Mesh Extraction" \
+    "outputs/${SCENE_NAME}/mesh/pgsr/tsdf_mesh.ply" \
+    ./scripts/run_3drc.sh tsdf --dataset "${TARGET_DATASET}" --source-model pgsr
+
+# 2b. PlanarGS Training
 run_stage "Step 2b: PlanarGS Training" \
     "outputs/${SCENE_NAME}/3dgs/planargs/point_cloud/iteration_${GS_ITERATIONS}/point_cloud.ply" \
     ./scripts/run_3drc.sh train planargs --dataset "${TARGET_DATASET}"
