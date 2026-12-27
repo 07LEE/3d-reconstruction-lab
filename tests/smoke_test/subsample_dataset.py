@@ -37,7 +37,7 @@ def subsample(src_dir: str, dst_dir: str, step: int = 10):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Subsample dataset images for fast smoke testing.")
-    parser.add_argument("--src", default="data/20260429_140922", help="Source dataset directory")
+    parser.add_argument("--src", required=True, help="Source dataset directory")
     parser.add_argument("--dst", default="data/test/smoke_test_100", help="Destination dataset directory")
     parser.add_argument("--step", type=int, default=10, help="Subsampling step interval (default: 10)")
     args = parser.parse_args()
